@@ -43,3 +43,7 @@ testpaths = ["tests"]
 strict = true
 plugins = ["pydantic.mypy"]
 
+[[tool.mypy.overrides]]
+module = ["boto3.*", "botocore.*", "shapely.*", "imagehash.*", "geoalchemy2.*"]
+ignore_missing_imports = true
+

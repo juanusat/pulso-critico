@@ -55,19 +55,19 @@
 
 ## Fase 2: Storage Privado MinIO, Configuración Dinámica Admin y Seed (`deploy`/`test`) (Horas 6–10)
 
-- [ ] **2.1 Implementar cliente MinIO y servicio de imágenes (`image_service.py`)**
+- [x] **2.1 Implementar cliente MinIO y servicio de imágenes (`image_service.py`)**
   - Crear `app/core/storage.py` con inicialización automática del bucket `pulsocritico-media`, subida y descarga interna.
   - Implementar `image_service.py`: validación MIME + magic bytes, re-codificación a WebP (`max_side=1280px`, `quality=80`, strip EXIF), cálculo de `pHash` 64-bit y distancia de Hamming.
   - Verificar que las imágenes subidas por el backend son accesibles vía `/media/{key}` en solo lectura y rechazadas ante `PUT/DELETE`.
   - _Requisitos: REQ-03, REQ-10_
 
-- [ ] **2.2 Implementar `system_settings` dinámico y endpoints de Administración**
+- [x] **2.2 Implementar `system_settings` dinámico y endpoints de Administración**
   - Crear `settings_service.py` con caché en Redis (TTL 60s + invalidación inmediata al actualizar).
   - Implementar `GET /api/public/config`, `GET /api/admin/settings` y `PATCH /api/admin/settings` (control de `public_map_enabled`, `public_map_max_radius_km`, `dedup_radius_m`, `evolution_min_hours`).
   - Implementar CRUD de cuentas de usuario (`GET/POST/PATCH /api/admin/users`) y buscador de UBIGEOs (`GET /api/admin/ubigeos`).
   - _Requisitos: REQ-05, REQ-06_
 
-- [ ] **2.3 Preparar dataset geográfico de Perú y crear `seed.py` (modos `deploy` y `test`)**
+- [x] **2.3 Preparar dataset geográfico de Perú y crear `seed.py` (modos `deploy` y `test`)**
   - Implementar `app/scripts/prepare_peru_geo.py` descargando/procesando el dataset oficial **HDX / UN OCHA COD-AB Perú** (derivado de INEI/IGN): `https://data.humdata.org/api/3/action/package_show?id=cod-ab-per` (recurso `per_admin_boundaries.geojson.zip` o `per_admin_boundaries.shp.zip`) con 25 DEP (`per_admin1.geojson`, `adm1_srcid`), 196 PROV (`per_admin2.geojson`, `adm2_srcid`) y 1,873 DIST (`per_admin3.geojson`, `adm3_srcid` — remover el prefijo `PE` para obtener el UBIGEO de 2/4/6 dígitos). **NO usar** `juaneladio/peru-geojson` `*_simple.geojson` (reduce distritos urbanos como Chiclayo `140101`, José Leonardo Ortiz `140105` y La Victoria `140106` a 5–6 vértices, causando graves solapamientos en Leaflet y `ST_Contains`).
   - Aplicar en `prepare_peru_geo.py` simplificación adaptativa para generar `data/peru_ubigeos_simplified.geojson`: `tolerance=0.0002` (~22m) para DIST (preservando bordes urbanos exactos de calles/canales), `0.0005` para PROV y `0.001` para DEP, aplicando `shapely.ops.unary_union` por código UBIGEO y normalizando siempre a `MultiPolygon`. Preparar también `data/peru_critical_pois.json` (servicios esenciales reales de OSM).
   - Implementar `app/scripts/seed.py` con `argparse` soportando `--mode=deploy|test|stress`, `--reset` y `--refresh-geo`.

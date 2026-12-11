@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.api.routes import auth, health, jurisdiction
+from app.api.routes import admin, auth, health, jurisdiction, public
 from app.core.errors import register_exception_handlers
 
 app = FastAPI(
@@ -14,3 +14,5 @@ app.include_router(health.router, prefix="/api")
 app.include_router(auth.router, prefix="/api")
 app.include_router(jurisdiction.router, prefix="/api")
 
+app.include_router(admin.router, prefix="/api")
+app.include_router(public.router, prefix="/api")

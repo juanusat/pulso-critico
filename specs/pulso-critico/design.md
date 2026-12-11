@@ -212,7 +212,7 @@ Todas las geometrías utilizan SRID `4326` (WGS84). Las consultas de distancia e
 | Columna | Tipo | Restricciones / Índices | Descripción |
 | :--- | :--- | :--- | :--- |
 | `id` | `UUID` | `PRIMARY KEY` | Identificador |
-| `tracking_code` | `VARCHAR(16)` | `UNIQUE NOT NULL`, `INDEX` | Código corto público (ej. `INF-2612-8A4F`) |
+| `tracking_code` | `VARCHAR(16)` | `UNIQUE NOT NULL`, `INDEX` | Código corto público (ej. `PC-2612-8A4F`) |
 | `place_label` | `VARCHAR(255)` | `NOT NULL` | Lugar identificado automáticamente |
 | `ubigeo_code` | `VARCHAR(6)` | `NOT NULL`, `FK -> ubigeos.code`, `INDEX` | Distrito exacto (permite filtro rápido `LIKE '14%'` o `LIKE '1401%'`) |
 | `geom` | `GEOMETRY(Point, 4326)` | `NOT NULL`, `GIST INDEX` | Coordenada representativa del incidente |

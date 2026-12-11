@@ -10,7 +10,35 @@ from collections.abc import AsyncIterator
 os.environ["POSTGRES_HOST"] = os.environ.get("TEST_POSTGRES_HOST", "127.0.0.1")
 os.environ["POSTGRES_PORT"] = os.environ.get("TEST_POSTGRES_PORT", "4132")
 os.environ["REDIS_URL"] = os.environ.get("TEST_REDIS_URL", "redis://127.0.0.1:4133/0")
+os.environ["MINIO_ENDPOINT"] = os.environ.get("TEST_MINIO_ENDPOINT", "127.0.0.1:4134")
 os.environ.setdefault("JWT_SECRET", "secreto-de-pruebas-no-usar-en-produccion")
+# Base de datos propia: los tests no deben chocar con los datos del seed.
+os.environ["POSTGRES_DB"] = TEST_DB = "pulsocritico_test"
+
+
+def _prepare_test_database() -> None:
+    import psycopg2
+    from alembic.config import Config
+
+    from alembic import command
+    from app.core.config import get_settings
+
+    s = get_settings()
+    conn = psycopg2.connect(host=s.postgres_host, port=s.postgres_port, user=s.postgres_user,
+                            password=s.postgres_password, dbname="postgres")
+    conn.autocommit = True
+    with conn.cursor() as cur:
+        cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (TEST_DB,))
+        if cur.fetchone() is None:
+            cur.execute(f"CREATE DATABASE {TEST_DB}")
+    conn.close()
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    cfg = Config(os.path.join(root, "alembic.ini"))
+    cfg.set_main_option("script_location", os.path.join(root, "alembic"))
+    command.upgrade(cfg, "head")
+
+
+_prepare_test_database()
 
 import pytest_asyncio  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402

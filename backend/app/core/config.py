@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     ai_max_paid_calls_per_day: int = 100
 
     rate_limit_per_minute: int = 30
+    max_upload_bytes: int = 3 * 1024 * 1024
 
     @property
     def database_url(self) -> str:

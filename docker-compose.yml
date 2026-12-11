@@ -34,6 +34,8 @@ services:
     image: pulso-critico-backend:local
     env_file: .env
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
+    volumes:
+      - ./data:/srv/data:ro
     ports:
       - "127.0.0.1:4131:8000"
     depends_on:
