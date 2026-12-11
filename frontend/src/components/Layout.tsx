@@ -4,13 +4,7 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import { useQueue } from '../offline/syncManager'
 
 function Logo() {
-  return (
-    <svg viewBox="0 0 64 64" className="h-8 w-8" aria-hidden="true">
-      <rect width="64" height="64" rx="14" fill="#1e293b" />
-      <path d="M8 36h12l5-14 8 26 7-34 6 22h10" fill="none" stroke="#f87171" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="56" cy="36" r="3.5" fill="#fbbf24" />
-    </svg>
-  )
+  return <img src="/icons/pwa-192.png" alt="" width={32} height={32} className="h-8 w-8 rounded-lg" />
 }
 
 const link = ({ isActive }: { isActive: boolean }): string =>
