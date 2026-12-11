@@ -97,6 +97,7 @@ async def territory(session: AsyncSession) -> dict[str, str]:
     for code, level, name, parent, lon, lat in rows:
         session.add(Ubigeo(code=code, level=level, name=name, parent_code=parent,
                            dep_name="Lambayeque" if code.startswith("14") else "Piura",
+                           prov_name=(("Chiclayo" if code.startswith("14") else "Piura") if len(code) >= 4 else None),
                            geom=_square(lon, lat)))
         await session.flush()
     for code in ("140101", "140105", "200101"):

@@ -79,13 +79,13 @@
 
 ## Fase 3: Pipeline de Reportes, Identificación de Lugar y Deduplicación (Horas 10–17)
 
-- [ ] **3.1 Implementar servicio geográfico (`geo_service.py`)**
+- [x] **3.1 Implementar servicio geográfico (`geo_service.py`)**
   - Implementar `resolve_ubigeo(lat, lng)` usando `ST_Contains` sobre distritos; rechazar con `422` coordenadas fuera de Perú.
   - Implementar `resolve_place_label(lat, lng, ubigeo)` combinando `critical_pois` en `80m`, `geocode_cache` (4 decimales) y fallback estructurado con Distrito/Provincia/Departamento.
   - Implementar cálculo de servicio crítico más cercano dentro de `500m` para el `priority_index`.
   - _Requisitos: REQ-02_
 
-- [ ] **3.2 Implementar servicio de incidentes (`incident_service.py`) y endpoints públicos**
+- [x] **3.2 Implementar servicio de incidentes (`incident_service.py`) y endpoints públicos**
   - Implementar lógica completa de 4 ramas en `POST /api/public/reports`:
     - Búsqueda `ST_DWithin(..., dedup_radius_m)` sobre incidentes activos.
     - Rama A: nuevo incidente + job `INITIAL_ASSESSMENT`.

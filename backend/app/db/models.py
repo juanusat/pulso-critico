@@ -126,6 +126,7 @@ class CriticalPoi(Base):
     __table_args__ = (
         CheckConstraint("impact_weight BETWEEN 1 AND 25", name="ck_poi_weight"),
         Index("idx_critical_pois_geom", "geom", postgresql_using="gist"),
+        Index("idx_critical_pois_geog", text("(geom::geography)"), postgresql_using="gist"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -184,6 +185,7 @@ class Incident(Base):
         _scale_check("current_urgency", "ck_incident_urgency_scale"),
         Index("ix_incidents_priority_index_desc", text("priority_index DESC")),
         Index("idx_incidents_geom", "geom", postgresql_using="gist"),
+        Index("idx_incidents_geog", text("(geom::geography)"), postgresql_using="gist"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
