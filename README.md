@@ -13,6 +13,8 @@ curl http://127.0.0.1:4131/api/health
 cd frontend && npm install && npm run dev   # puerto 4130
 ```
 
+Al iniciar FastAPI o el worker, Compose aplica las migraciones y carga los UBIGEO, POI y ajustes iniciales antes de arrancarlos. Configura `ADMIN_PASSWORD` en `.env`; el servicio de carga necesita esa clave y que MinIO esté disponible.
+
 Producción: `docker compose --profile prod up -d --build` (Nginx en `0.0.0.0:4130`).
 
 ## Puertos

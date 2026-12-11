@@ -29,6 +29,27 @@ services:
     mem_limit: 128m
     restart: unless-stopped
 
+  migrate:
+    build: *backend-build
+    image: pulso-critico-backend:local
+    env_file: .env
+    command: alembic upgrade head
+    depends_on:
+      postgis: { condition: service_healthy }
+    networks: [pulso_net]
+
+  seed:
+    build: *backend-build
+    image: pulso-critico-backend:local
+    env_file: .env
+    command: python -m app.scripts.seed --mode=deploy
+    volumes:
+      - ./data:/srv/data:ro
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      minio: { condition: service_healthy }
+    networks: [pulso_net]
+
   fastapi:
     build: *backend-build
     image: pulso-critico-backend:local
@@ -43,6 +64,7 @@ services:
       postgis: { condition: service_healthy }
       redis: { condition: service_healthy }
       minio: { condition: service_healthy }
+      seed: { condition: service_completed_successfully }
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health/live', timeout=3)"]
       interval: 10s
@@ -62,6 +84,7 @@ services:
       postgis: { condition: service_healthy }
       redis: { condition: service_healthy }
       minio: { condition: service_healthy }
+      seed: { condition: service_completed_successfully }
     networks: [pulso_net]
     mem_limit: 512m
     restart: unless-stopped
