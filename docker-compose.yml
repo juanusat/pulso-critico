@@ -1,0 +1,120 @@
+name: pulso-critico
+
+x-backend-build: &backend-build
+  context: ./backend
+  dockerfile: Dockerfile
+
+networks:
+  pulso_net:
+    driver: bridge
+
+volumes:
+  pg_data:
+  redis_data:
+  minio_data:
+
+services:
+  nginx:
+    profiles: ["prod"]
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile
+    image: pulso-critico-nginx:local
+    ports:
+      - "0.0.0.0:4130:80"
+    depends_on:
+      fastapi:
+        condition: service_healthy
+    networks: [pulso_net]
+    mem_limit: 128m
+    restart: unless-stopped
+
+  fastapi:
+    build: *backend-build
+    image: pulso-critico-backend:local
+    env_file: .env
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
+    ports:
+      - "127.0.0.1:4131:8000"
+    depends_on:
+      postgis: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      minio: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health/live', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    networks: [pulso_net]
+    mem_limit: 768m
+    restart: unless-stopped
+
+  worker:
+    build: *backend-build
+    image: pulso-critico-backend:local
+    env_file: .env
+    command: arq app.workers.arq_worker.WorkerSettings
+    depends_on:
+      postgis: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      minio: { condition: service_healthy }
+    networks: [pulso_net]
+    mem_limit: 512m
+    restart: unless-stopped
+
+  postgis:
+    image: postgis/postgis:16-3.4-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:4132:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [pulso_net]
+    mem_limit: 1024m
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes --maxmemory 200mb --maxmemory-policy noeviction
+    ports:
+      - "127.0.0.1:4133:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [pulso_net]
+    mem_limit: 256m
+    restart: unless-stopped
+
+  minio:
+    image: pgsty/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    ports:
+      - "127.0.0.1:4134:9000"
+      - "127.0.0.1:4135:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:9000/minio/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks: [pulso_net]
+    mem_limit: 512m
+    restart: unless-stopped
+

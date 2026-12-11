@@ -1,8 +1,8 @@
-# Diseño Técnico y Arquitectura — InfraTriage
+# Diseño Técnico y Arquitectura — Pulso Crítico
 
 ## 1. Visión Arquitectónica de Alta Demanda
 
-InfraTriage adopta una arquitectura orientada a **ingesta asíncrona**, **deduplicación previa a la IA**, **aislamiento de red** y **caché agresivo en borde (Cloudflare + Nginx)** para soportar ráfagas reales de reportes en un VPS de 8 GB RAM (~5 GB libres) con costo de IA cercano a `$0–$1 USD`.
+Pulso Crítico adopta una arquitectura orientada a **ingesta asíncrona**, **deduplicación previa a la IA**, **aislamiento de red** y **caché agresivo en borde (Cloudflare + Nginx)** para soportar ráfagas reales de reportes en un VPS de 8 GB RAM (~5 GB libres) con costo de IA cercano a `$0–$1 USD`.
 
 ```text
                                  INTERNET / CLIENTES PWA (Móvil / Desktop)
@@ -12,20 +12,20 @@ InfraTriage adopta una arquitectura orientada a **ingesta asíncrona**, **dedupl
                                                      │
                                            HTTPS -> VPS :4130
                                                      ▼
-┌─────────────────────────────────────── VPS HOST (Docker infra_net) ────────────────────────────────────────┐
+┌─────────────────────────────────────── VPS HOST (Docker pulso_net) ────────────────────────────────────────┐
 │                                                                                                            │
 │  ┌──────────────────────────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  FRONTEND ENTRYPOINT (ÚNICO PUERTO PÚBLICO 0.0.0.0:4130)                                             │  │
 │  │  • Prod: Contenedor Nginx (profile: prod) -> SPA React+Vite + PWA                                    │  │
 │  │          - /api/*   -> proxy_pass http://fastapi:8000                                                │  │
-│  │          - /media/* -> proxy_pass http://minio:9000/infratriage-media/ (SOLO GET/HEAD + Cache 24h)   │  │
+│  │          - /media/* -> proxy_pass http://minio:9000/pulsocritico-media/ (SOLO GET/HEAD + Cache 24h)   │  │
 │  │  • Dev:  Vite dev server local en :4130 con proxy equivalente a 127.0.0.1:4131 y 127.0.0.1:4134      │  │
 │  └───────────────────────────┬────────────────────────────────────────────┬─────────────────────────────┘  │
 │                              │ /api/*                                     │ /media/* (GET/HEAD)            │
 │                              ▼                                            ▼                                │
 │  ┌─────────────────────────────────────────────┐            ┌───────────────────────────────┐              │
 │  │  FASTAPI BACKEND (127.0.0.1:4131 -> :8000)  │───────────▶│  MINIO (127.0.0.1:4134/4135)  │              │
-│  │  • Auth JWT + RBAC Jurisdiccional           │  PutObject │  Bucket: infratriage-media    │              │
+│  │  • Auth JWT + RBAC Jurisdiccional           │  PutObject │  Bucket: pulsocritico-media    │              │
 │  │  • Pillow WebP + pHash + Rate Limit Redis   │            │  (privado en red interna)     │              │
 │  │  • Deduplicación PostGIS (35m) + >=2h rule  │            └───────────────▲───────────────┘              │
 │  └──────────┬────────────────────────┬─────────┘                            │ GetObject                    │
@@ -55,7 +55,7 @@ Todos los servicios se definen en `docker-compose.yml`. El servicio `nginx` util
 | `postgis` | `postgis/postgis:16-3.4-alpine` | `127.0.0.1:4132` | `5432` | Solo local | `1024m` | Base de datos relacional + geoespacial |
 | `redis` | `redis:7-alpine` | `127.0.0.1:4133` | `6379` | Solo local | `256m` | Cola ARQ, caché, sliding window rate limit |
 | `minio` | `pgsty/minio:latest` | `127.0.0.1:4134` / `127.0.0.1:4135` | `9000` / `9001` | Solo local | `512m` | Almacenamiento S3 de evidencias WebP y consola |
-| `worker` | Mismo `build` que `fastapi` | *(ninguno)* | *(ninguno)* | Solo `infra_net` | `512m` | Consumidor ARQ de jobs de visión artificial |
+| `worker` | Mismo `build` que `fastapi` | *(ninguno)* | *(ninguno)* | Solo `pulso_net` | `512m` | Consumidor ARQ de jobs de visión artificial |
 
 **Total máximo reservado bajo picos:** ~3.2 GB (en operación normal ~1.2–1.5 GB), dejando margen amplio dentro de los ~5 GB libres del VPS.
 
@@ -67,7 +67,7 @@ Todos los servicios se definen en `docker-compose.yml`. El servicio `nginx` util
 ### Flujo de Ejecución Prod vs. Dev (Puerto `4130`)
 - **Desarrollo:**
   1. `docker compose up -d postgis redis minio fastapi worker`
-  2. `cd frontend && npm run dev` (Vite configurado con `server.port = 4130`, `strictPort = true`, proxy `/api` → `http://127.0.0.1:4131` y `/media` → `http://127.0.0.1:4134/infratriage-media`).
+  2. `cd frontend && npm run dev` (Vite configurado con `server.port = 4130`, `strictPort = true`, proxy `/api` → `http://127.0.0.1:4131` y `/media` → `http://127.0.0.1:4134/pulsocritico-media`).
 - **Producción:**
   1. Construir estáticos (`npm run build` dentro de multi-stage Dockerfile de `nginx` o volumen de build).
   2. `docker compose --profile prod up -d --build` (Nginx toma `0.0.0.0:4130`).
@@ -77,9 +77,9 @@ Todos los servicios se definen en `docker-compose.yml`. El servicio `nginx` util
 ## 3. Estructura del Monorepo
 
 ```text
-infratriage/
+pulso-critico/
 ├── .kiro/
-│   ├── specs/infratriage-el-nino/
+│   ├── specs/pulso-critico/
 │   │   ├── requirements.md
 │   │   ├── design.md
 │   │   └── tasks.md
@@ -239,7 +239,7 @@ Todas las geometrías utilizan SRID `4326` (WGS84). Las consultas de distancia e
 | `source_type` | `ENUM('CITIZEN','OFFICIAL')` | `NOT NULL DEFAULT 'CITIZEN'` | Origen de la foto |
 | `official_stage` | `ENUM('VERIFICACION','AVANCE','REPARACION_COMPLETA')` | `NULLABLE` | Solo si `source_type = 'OFFICIAL'` |
 | `uploaded_by` | `UUID` | `NULLABLE`, `FK -> users.id` | Operador (si oficial) |
-| `minio_key` | `VARCHAR(255)` | `NOT NULL` | Clave en bucket `infratriage-media` (ej. `2026/12/{uuid}.webp`) |
+| `minio_key` | `VARCHAR(255)` | `NOT NULL` | Clave en bucket `pulsocritico-media` (ej. `2026/12/{uuid}.webp`) |
 | `phash` | `VARCHAR(16)` | `NOT NULL` | Hash perceptual hexadecimal de 64 bits |
 | `captured_at` | `TIMESTAMPTZ` | `NOT NULL`, `INDEX` | Timestamp real de captura (preservado en offline sync) |
 | `reporter_note` | `VARCHAR(300)` | `NULLABLE` | Comentario opcional del usuario |
@@ -366,7 +366,7 @@ $$\text{priority\_index} = (\text{urgency\_score} \times 18) + \text{poi\_bonus}
 - **`location /api/`**: `proxy_pass http://fastapi:8000/api/;`, timeouts controlados (`30s`), preservación de `Host` y `X-Forwarded-For`.
 - **`location /media/`**:
   - `limit_except GET HEAD { deny all; }` (bloquea escritura o borrado público a MinIO).
-  - `proxy_pass http://minio:9000/infratriage-media/;`
+  - `proxy_pass http://minio:9000/pulsocritico-media/;`
   - `proxy_hide_header x-amz-request-id;` y headers internos S3.
   - `add_header Cache-Control "public, max-age=86400, immutable";`
 - **`location /`**: `try_files $uri $uri/ /index.html;` (SPA fallback) y `Cache-Control: no-cache` para `sw.js` y `index.html`, caché largo para `/assets/`.
@@ -375,7 +375,7 @@ $$\text{priority\_index} = (\text{urgency\_score} \times 18) + \text{poi\_bonus}
 - `server: { host: '0.0.0.0', port: 4130, strictPort: true }`
 - `proxy`:
   - `'/api'`: `{ target: 'http://127.0.0.1:4131', changeOrigin: true }`
-  - `'/media'`: `{ target: 'http://127.0.0.1:4134', changeOrigin: true, rewrite: (p) => p.replace(/^\/media/, '/infratriage-media') }`
+  - `'/media'`: `{ target: 'http://127.0.0.1:4134', changeOrigin: true, rewrite: (p) => p.replace(/^\/media/, '/pulsocritico-media') }`
 - Plugin `vite-plugin-pwa` con `registerType: 'autoUpdate'`, precache de shell de la app, y `runtimeCaching` (CacheFirst limitado a 300 tiles) para tiles de OpenStreetMap.
 
 ---
@@ -389,17 +389,17 @@ $$\text{priority\_index} = (\text{urgency\_score} \times 18) + \text{poi\_bonus}
      - **Procesamiento en `prepare_peru_geo.py`:** Aplicar simplificación adaptativa con Douglas-Peucker — `tolerance=0.0002` (~22m) para `DIST` (preservando bordes urbanos exactos de calles/canales), `0.0005` para `PROV` y `0.001` para `DEP` —, disolviendo geometrías por código UBIGEO con `shapely.ops.unary_union` y normalizando siempre a `MultiPolygon`.
    - `peru_critical_pois.json`: Infraestructura crítica real extraída de OpenStreetMap (Overpass) priorizando costa norte/Lambayeque/Piura/La Libertad/Lima y principales ciudades del país (puentes, hospitales, colegios, plantas de agua).
 2. **`--mode=deploy`:**
-   - Crea bucket `infratriage-media` en MinIO (política lectura solo para la red interna / acceso vía Nginx).
+   - Crea bucket `pulsocritico-media` en MinIO (política lectura solo para la red interna / acceso vía Nginx).
    - Inserta/actualiza `ubigeos`, `critical_pois`, `system_settings` por defecto (`public_map_enabled=True`, `public_map_max_radius_km=5.0`) y usuario `ADMIN` usando `ADMIN_EMAIL` y `ADMIN_PASSWORD` desde `.env`.
    - Soporta el flag `--refresh-geo` (`ON CONFLICT (code) DO UPDATE`) para actualizar las geometrías de `ubigeos` *in-place* sin perder incidentes ni evidencias existentes.
 3. **`--mode=test`:**
    - Ejecuta `deploy`.
    - Crea 5 cuentas demo con credenciales documentadas en salida de consola:
-     - `nacional@infratriage.pe` (`NACIONAL`)
-     - `coer.lambayeque@infratriage.pe` (`REGIONAL`, `ubigeo_scope='14'`)
-     - `coer.piura@infratriage.pe` (`REGIONAL`, `ubigeo_scope='20'`)
-     - `muni.chiclayo@infratriage.pe` (`LOCAL`, `ubigeo_scope='140101'`)
-     - `muni.jlo@infratriage.pe` (`LOCAL`, `ubigeo_scope='140105'`)
+     - `nacional@pulsocritico.pe` (`NACIONAL`)
+     - `coer.lambayeque@pulsocritico.pe` (`REGIONAL`, `ubigeo_scope='14'`)
+     - `coer.piura@pulsocritico.pe` (`REGIONAL`, `ubigeo_scope='20'`)
+     - `muni.chiclayo@pulsocritico.pe` (`LOCAL`, `ubigeo_scope='140101'`)
+     - `muni.jlo@pulsocritico.pe` (`LOCAL`, `ubigeo_scope='140105'`)
    - Genera ~25 incidentes realistas con 3–5 evidencias WebP (generadas o de muestra subidas a MinIO) espaciadas cada 2.5 a 6 horas, demostrando casos de evolución (`EMPEORANDO`: `2.2 -> 3.0 -> 4.2`, `ESTABLE`: `3.0 -> 3.0`, `MEJORANDO` + cierre oficial `RESUELTO`).
 4. **`--mode=stress`:**
    - Ejecuta `test`.

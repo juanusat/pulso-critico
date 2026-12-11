@@ -1,4 +1,4 @@
-# Plan de Implementación — InfraTriage (Kirothon 48h)
+# Plan de Implementación — Pulso Crítico (Kirothon 48h)
 
 > **Instrucciones para Kiro:** Ejecutar las tareas en orden secuencial. No omitir criterios de aceptación ni reutilizar código de repositorios previos. Marcar cada checkbox al completar y validar su entregable. Todas las pruebas locales y despliegues deben respetar estrictamente los puertos `4130–4135` y la exposición pública exclusiva del puerto `4130`.
 
@@ -6,14 +6,14 @@
 
 ## Fase 0: Estructura del Proyecto, Docker y Red Segura (Horas 0–2)
 
-- [ ] **0.1 Inicializar monorepo y configuración de entorno**
+- [x] **0.1 Inicializar monorepo y configuración de entorno**
   - Crear estructura de carpetas `backend/`, `frontend/`, `nginx/`, `data/`, `.env.example`, `.gitignore`, `.dockerignore` y `README.md`.
   - Crear `.dockerignore` en la raíz excluyendo `frontend/node_modules`, `frontend/dist`, `.git`, `.env` y `data/raw` (evita contextos de build de >130 MB).
   - Documentar todas las variables en `.env.example` (PostgreSQL, Redis, MinIO, JWT, Admin seed, `GEMINI_API_KEY` — clave estándar de Google AI Studio `AIza...`, `GEMINI_MODEL=gemini-2.5-flash`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL=google/gemini-2.5-flash-lite`, `AI_PROVIDER_MODE`, `AI_MAX_PAID_CALLS_PER_DAY`, rate limiting).
   - _Requisitos: REQ-10_
 
-- [ ] **0.2 Configurar `docker-compose.yml` con red aislada y puertos `4130–4135`**
-  - Configurar red interna `infra_net` y límites de memoria (`mem_limit`) compatibles con VPS de 5 GB libres.
+- [x] **0.2 Configurar `docker-compose.yml` con red aislada y puertos `4130–4135`**
+  - Configurar red interna `pulso_net` y límites de memoria (`mem_limit`) compatibles con VPS de 5 GB libres.
   - Configurar bindings estrictos e imágenes validadas:
     - `nginx` (`profiles: ["prod"]`): `0.0.0.0:4130:80`
     - `fastapi`: `127.0.0.1:4131:8000`
@@ -24,7 +24,7 @@
   - Agregar `healthcheck` a `postgis`, `redis`, `minio` (usando `curl -sf http://127.0.0.1:9000/minio/health/live || exit 1` en lugar de `mc ready local`) y `fastapi`.
   - _Requisitos: REQ-10_
 
-- [ ] **0.3 Crear `nginx/Dockerfile`, `nginx/nginx.conf` y esqueleto FastAPI + Healthcheck**
+- [x] **0.3 Crear `nginx/Dockerfile`, `nginx/nginx.conf` y esqueleto FastAPI + Healthcheck**
   - Configurar Nginx multi-stage (build React+Vite + `nginx:1.27-alpine`) con rutas `/`, `/api/`, `/media/` (solo `GET/HEAD` + `Cache-Control`), `client_max_body_size 3M`, `CF-Connecting-IP`, `limit_req_zone` y cabeceras de seguridad.
   - Configurar en `nginx/nginx.conf`: `include /etc/nginx/mime.types;` + `types { application/manifest+json webmanifest; }` (evita servir `manifest.webmanifest` como `application/octet-stream`), y `gzip on;` para `application/json`, `application/geo+json`, `text/css`, `application/javascript`, `image/svg+xml` (reduce GeoJSON de 6,000 puntos de ~2.3 MB a ~250 KB).
   - Crear `backend/Dockerfile`, `pyproject.toml`, `app/main.py` y `GET /api/health` verificando conexión a PostGIS, Redis y MinIO.
@@ -34,20 +34,20 @@
 
 ## Fase 1: Base de Datos PostGIS, Migraciones y RBAC Jurisdiccional (Horas 2–6)
 
-- [ ] **1.1 Implementar modelos SQLAlchemy 2.0 + GeoAlchemy2 y Alembic**
+- [x] **1.1 Implementar modelos SQLAlchemy 2.0 + GeoAlchemy2 y Alembic**
   - Definir tablas `ubigeos`, `critical_pois`, `system_settings`, `users`, `incidents`, `evidences`, `incident_events`, `geocode_cache` con índices `GIST` y `BTREE`, enums y constraints exactos según `design.md`.
   - Configurar `backend/alembic/env.py` convirtiendo `postgresql+asyncpg://` a `postgresql+psycopg2://` (nunca a `postgresql://` sin driver, ya que SQLAlchemy 2.0 busca `psycopg` v3 y falla con `psycopg2-binary`).
   - Generar y aplicar migración inicial de Alembic (`alembic upgrade head`).
   - _Requisitos: REQ-02, REQ-03, REQ-05, REQ-06, REQ-07_
 
-- [ ] **1.2 Implementar Autenticación JWT, Hashing Argon2 y Middleware RBAC Jurisdiccional**
+- [x] **1.2 Implementar Autenticación JWT, Hashing Argon2 y Middleware RBAC Jurisdiccional**
   - Crear `app/core/security.py` (hash Argon2id, access token 30m, refresh token 7d).
   - Crear endpoints `/api/auth/login`, `/api/auth/refresh`, `/api/auth/me`.
   - Implementar dependencias FastAPI (`get_current_user`, `require_roles`, `apply_jurisdiction_filter(query, user)`) que apliquen filtrado obligatorio por prefijo de `ubigeo_code` para `REGIONAL` (2 dígitos) y `LOCAL` (4 o 6 dígitos), retornando `403` ante accesos cruzados.
   - Escribir tests unitarios verificando aislamiento estricto entre jurisdicciones (ej. Lambayeque no puede leer Piura ni Chiclayo puede leer JLO).
   - _Requisitos: REQ-05_
 
-- [ ] **1.3 Implementar endpoint de límites geográficos de jurisdicción**
+- [x] **1.3 Implementar endpoint de límites geográficos de jurisdicción**
   - Implementar `GET /api/jurisdiction/boundary` retornando el GeoJSON del polígono de `ubigeos` correspondiente al `ubigeo_scope` del usuario autenticado (con caché Redis de 1 hora).
   - _Requisitos: REQ-05, REQ-08_
 
@@ -56,7 +56,7 @@
 ## Fase 2: Storage Privado MinIO, Configuración Dinámica Admin y Seed (`deploy`/`test`) (Horas 6–10)
 
 - [ ] **2.1 Implementar cliente MinIO y servicio de imágenes (`image_service.py`)**
-  - Crear `app/core/storage.py` con inicialización automática del bucket `infratriage-media`, subida y descarga interna.
+  - Crear `app/core/storage.py` con inicialización automática del bucket `pulsocritico-media`, subida y descarga interna.
   - Implementar `image_service.py`: validación MIME + magic bytes, re-codificación a WebP (`max_side=1280px`, `quality=80`, strip EXIF), cálculo de `pHash` 64-bit y distancia de Hamming.
   - Verificar que las imágenes subidas por el backend son accesibles vía `/media/{key}` en solo lectura y rechazadas ante `PUT/DELETE`.
   - _Requisitos: REQ-03, REQ-10_

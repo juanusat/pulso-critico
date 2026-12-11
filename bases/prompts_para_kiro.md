@@ -1,13 +1,13 @@
-# Guía de Ejecución por Prompts — VíaResiliente (Kirothon 48h)
+# Guía de Ejecución por Prompts — Pulso Crítico (Kirothon 48h)
 
-> **Instrucciones de uso:** Coloca previamente tus archivos de especificación (`requirements.md`, `design.md`, `tasks.md`) en `.kiro/specs/viaresiliente/` y tus reglas globales en `.kiro/steering/project-rules.md`. Ejecuta cada prompt en orden secuencial y valida los entregables antes de pasar al siguiente.
+> **Instrucciones de uso:** Coloca previamente tus archivos de especificación (`requirements.md`, `design.md`, `tasks.md`) en `.kiro/specs/pulso-critico/` y tus reglas globales en `.kiro/steering/project-rules.md`. Ejecuta cada prompt en orden secuencial y valida los entregables antes de pasar al siguiente.
 
 ---
 
 ## Prompt 1: Arquitectura Base, Docker y Red Segura (Fase 0)
 
 ```text
-Lee `.kiro/steering/project-rules.md` y el spec en `.kiro/specs/viaresiliente/`. Inicia la implementación ejecutando desde cero la **Fase 0**: crea la estructura del monorepo, `.dockerignore`, `.env.example`, `docker-compose.yml` y la configuración de Nginx (`nginx/Dockerfile` y `nginx/nginx.conf`).
+Lee `.kiro/steering/project-rules.md` y el spec en `.kiro/specs/pulso-critico/`. Inicia la implementación ejecutando desde cero la **Fase 0**: crea la estructura del monorepo, `.dockerignore`, `.env.example`, `docker-compose.yml` y la configuración de Nginx (`nginx/Dockerfile` y `nginx/nginx.conf`).
 
 Asegúrate estrictamente de:
 1. Exponer al público únicamente `0.0.0.0:4130` (Nginx con profile `prod`), ligando `fastapi` (`4131`), `postgis` (`4132`), `redis` (`4133`) y `minio` (`4134/4135`) exclusivamente a `127.0.0.1`.
@@ -22,7 +22,7 @@ Al terminar, valida los archivos generados y marca las tareas completadas en `ta
 ## Prompt 2: Base de Datos PostGIS, Migraciones y RBAC Jurisdiccional (Fase 1)
 
 ```text
-Continúa con la **Fase 1** del spec en `.kiro/specs/viaresiliente/`. Implementa:
+Continúa con la **Fase 1** del spec en `.kiro/specs/pulso-critico/`. Implementa:
 1. Los modelos SQLAlchemy 2.0 + GeoAlchemy2 (`ubigeos`, `critical_pois`, `system_settings`, `users`, `incidents`, `evidences`, `incident_events`, `geocode_cache`) con índices `GIST` y `BTREE`, asegurando que `backend/alembic/env.py` convierta `postgresql+asyncpg://` a `postgresql+psycopg2://`. Genera y aplica la migración inicial.
 2. La autenticación JWT (hash Argon2id, access token 30m, refresh token 7d) y el middleware centralizado de restricción jurisdiccional por prefijo de `ubigeo_code` (`REGIONAL` 2 dígitos, `LOCAL` 4/6 dígitos).
 3. El endpoint `GET /api/jurisdiction/boundary` con caché en Redis.
@@ -37,7 +37,7 @@ Marca los checkboxes correspondientes en `tasks.md` al finalizar.
 
 ```text
 Ejecuta la **Fase 2** del spec:
-1. Implementa `app/core/storage.py` (inicialización del bucket privado `infratriage-media`) y `app/services/image_service.py` (validación MIME y *magic bytes* con Pillow, re-codificación a WebP `max_side=1280px` sin metadatos EXIF y cálculo de `pHash` de 64 bits).
+1. Implementa `app/core/storage.py` (inicialización del bucket privado `pulsocritico-media`) y `app/services/image_service.py` (validación MIME y *magic bytes* con Pillow, re-codificación a WebP `max_side=1280px` sin metadatos EXIF y cálculo de `pHash` de 64 bits).
 2. Implementa `app/services/settings_service.py` con caché en Redis e invalidación inmediata, junto con los endpoints `GET /api/public/config`, `GET/PATCH /api/admin/settings` (`public_map_enabled`, `public_map_max_radius_km`), CRUD de usuarios (`GET/POST/PATCH /api/admin/users`) y buscador de UBIGEOs (`GET /api/admin/ubigeos`).
 3. Crea `app/scripts/prepare_peru_geo.py` procesando la división política oficial de Perú (HDX / UN OCHA COD-AB Perú `per_admin1/2/3`, removiendo prefijo `PE` y aplicando simplificación adaptativa Douglas-Peucker `0.0002` en distritos) y `app/scripts/seed.py` soportando `--mode=deploy` (con `--refresh-geo`) y `--mode=test` (creando cuentas demo y ~25 incidentes con historiales evolutivos multi-hora e imágenes WebP reales en MinIO).
 

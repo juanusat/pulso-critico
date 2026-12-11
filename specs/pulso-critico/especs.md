@@ -1,7 +1,7 @@
-# Especificación Técnica Integral — VíaResiliente (Kirothon: Enfoque 4 - Infraestructura)
+# Especificación Técnica Integral — Pulso Crítico (Kirothon: Enfoque 4 - Infraestructura)
 
 ## 1. Visión del Producto
-**VíaResiliente** es una PWA *offline-first* y centro de comando geoespacial para la evaluación rápida de daños en infraestructura crítica, análisis de evolución temporal mediante IA multimodal y priorización táctica de reparaciones frente al fenómeno de El Niño en Perú.
+**Pulso Crítico** es una PWA *offline-first* y centro de comando geoespacial para la evaluación rápida de daños en infraestructura crítica, análisis de evolución temporal mediante IA multimodal y priorización táctica de reparaciones frente al fenómeno de El Niño en Perú.
 
 > **Aviso:** Prototipo demostrativo desarrollado desde cero durante las 48 horas de la Kirothon. No constituye una herramienta certificada para decisiones operativas reales.
 
@@ -36,8 +36,8 @@
 * **4 Ramas de Ingesta:**
   1. *Nuevo incidente:* Crea registro y encola `INITIAL_ASSESSMENT`.
   2. *Duplicado visual (`Hamming(pHash) <= 6`):* Incrementa `confirmations_count` sin consumir tokens IA.
-  3. *Foto distinta `< 2h` desde última evaluación IA:* Guarda en histórico y actualiza prioridad sin IA.
-  4. *Foto distinta `>= 2h` desde última evaluación IA:* Encola `EVOLUTION_ASSESSMENT` enviando par de imágenes (`anterior` vs `actual`).
+  3. *Foto distinta `< 2h` desde `last_ai_eval_at`:* Guarda en histórico y actualiza prioridad sin IA.
+  4. *Foto distinta `>= 2h` desde `last_ai_eval_at`:* Encola `EVOLUTION_ASSESSMENT` enviando par de imágenes (`anterior` vs `actual`).
 
 ### RF-04: Triaje Estructural IA (Escala 1.0–5.0, salto 0.2) y Ficha ATC-20
 * **Normalización Estricta:** `clamp(round(raw * 5) / 5, 1.0, 5.0)` validada por Pydantic.

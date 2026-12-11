@@ -1,7 +1,4 @@
-## Parte 1: Contenido para `.kiro/steering/project-rules.md`
-
-```markdown
-# Reglas Globales del Proyecto — InfraTriage (Kirothon)
+# Reglas Globales del Proyecto — Pulso Crítico (Kirothon)
 
 ## 1. Cumplimiento de Reglas de la Kirothon
 - Todo el código fuente debe generarse desde cero durante las 48 horas oficiales usando Kiro como único asistente de programación IA.
@@ -50,6 +47,3 @@
 - **GeoJSON UBIGEO Perú de alta precisión (`prepare_peru_geo.py`):** **NO usar** `juaneladio/peru-geojson` `*_simple.geojson` (reduce distritos urbanos como Chiclayo `140101`, José Leonardo Ortiz `140105` y La Victoria `140106` a solo 5–6 vértices, generando graves solapamientos en Leaflet y `ST_Contains`). Usar la fuente oficial **HDX / UN OCHA COD-AB Perú** (INEI/IGN): `https://data.humdata.org/api/3/action/package_show?id=cod-ab-per` (`per_admin_boundaries.geojson.zip` o `per_admin_boundaries.shp.zip`) con 25 DEP (`per_admin1.geojson`, `adm1_srcid`), 196 PROV (`per_admin2.geojson`, `adm2_srcid`) y 1,873 DIST (`per_admin3.geojson`, `adm3_srcid` — quitar prefijo `PE` para UBIGEO de 2/4/6 dígitos). Simplificación adaptativa obligatoria: `tolerance=0.0002` (~22m) para DIST (preserva bordes urbanos exactos), `0.0005` para PROV y `0.001` para DEP, con `shapely.ops.unary_union` por UBIGEO y normalización a `MultiPolygon`. En `seed.py --mode=deploy`, soportar `--refresh-geo` (`ON CONFLICT (code) DO UPDATE`) para actualizar geometrías *in-place* sin perder incidentes.
 - **Nginx MIME & Gzip (`nginx:1.27-alpine`):** Incluir `include /etc/nginx/mime.types;` + `types { application/manifest+json webmanifest; }` para `manifest.webmanifest`, y habilitar `gzip on;` para `application/json`, `application/geo+json`, `text/css`, `application/javascript` e `image/svg+xml`.
 - **ARQ + Redis 5.x:** Cerrar pools siempre con `await pool.aclose()` en lugar del obsoleto `await pool.close()`.
-```
-
----

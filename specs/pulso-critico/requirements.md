@@ -1,8 +1,8 @@
-# Especificación de Requisitos — InfraTriage (Enfoque 4: Seguridad en Infraestructura)
+# Especificación de Requisitos — Pulso Crítico (Enfoque 4: Seguridad en Infraestructura)
 
 ## 1. Introducción y Contexto
 
-**InfraTriage** es una aplicación web progresiva (PWA) y plataforma operativa diseñada para el **Enfoque 4 (Seguridad en infraestructura)** de la Kirothon frente al fenómeno de El Niño en el Perú. Su objetivo es permitir a ciudadanos y brigadistas reportar daños en infraestructura crítica (puentes, vías, postes eléctricos, colegios, redes de agua/drenaje y edificaciones esenciales), identificar automáticamente el lugar y la jurisdicción política, evaluar la severidad y **evolución temporal de urgencia** mediante visión artificial económica, y priorizar reparaciones para entidades locales, regionales y nacionales bajo una arquitectura segura y resistente a alta demanda.
+**Pulso Crítico** es una aplicación web progresiva (PWA) y plataforma operativa diseñada para el **Enfoque 4 (Seguridad en infraestructura)** de la Kirothon frente al fenómeno de El Niño en el Perú. Su objetivo es permitir a ciudadanos y brigadistas reportar daños en infraestructura crítica (puentes, vías, postes eléctricos, colegios, redes de agua/drenaje y edificaciones esenciales), identificar automáticamente el lugar y la jurisdicción política, evaluar la severidad y **evolución temporal de urgencia** mediante visión artificial económica, y priorizar reparaciones para entidades locales, regionales y nacionales bajo una arquitectura segura y resistente a alta demanda.
 
 > **Nota de carácter demostrativo:** Conforme a las bases de la Kirothon, el producto es un prototipo demostrativo y no sustituye sistemas certificados de toma de decisiones oficiales durante emergencias reales.
 
@@ -142,7 +142,7 @@
 **Historia de Usuario:** Como administrador del VPS (8 GB RAM, ~5 GB libres) con dominio en Cloudflare, quiero que toda la infraestructura corra contenerizada con aislamiento de red, exponiendo únicamente el frontend al público y usando puertos desde el `4130` en adelante, compartiendo el puerto `4130` entre desarrollo y producción sin colisiones.
 
 **Criterios de Aceptación:**
-1. THE INFRASTRUCTURE SHALL definirse en Docker Compose bajo una red interna aislada (`infra_net`), exponiendo **únicamente el frontend** en `0.0.0.0:4130` (Nginx en producción con estáticos React+Vite; Vite `npm run dev` en desarrollo sobre el mismo puerto `4130` sin ejecutarse simultáneamente).
+1. THE INFRASTRUCTURE SHALL definirse en Docker Compose bajo una red interna aislada (`pulso_net`), exponiendo **únicamente el frontend** en `0.0.0.0:4130` (Nginx en producción con estáticos React+Vite; Vite `npm run dev` en desarrollo sobre el mismo puerto `4130` sin ejecutarse simultáneamente).
 2. THE INFRASTRUCTURE SHALL vincular todos los servicios internos exclusivamente a `127.0.0.1` usando puertos secuenciales desde `4131` en adelante:
    - `4130`: Frontend público (Nginx prod / Vite dev)
    - `4131`: FastAPI backend (`127.0.0.1:4131`)
