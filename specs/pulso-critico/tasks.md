@@ -102,20 +102,20 @@
 
 ## Fase 4: Worker ARQ, Router de IA Multimodal y Evolución Temporal (Horas 17–23)
 
-- [ ] **4.1 Implementar Router de IA (`ai_router.py`) con Gemini Free + OpenRouter Fallback + Mock**
+- [x] **4.1 Implementar Router de IA (`ai_router.py`) con Gemini Free + OpenRouter Fallback + Mock**
   - Definir esquemas Pydantic v2 estrictos (`InitialAssessmentResult`, `EvolutionAssessmentResult`) con validador de escala `1.0–5.0` salto `0.2`.
   - Implementar proveedor primario Gemini (`GEMINI_MODEL=gemini-2.5-flash`) leyendo imágenes WebP en base64, con auto-enrutamiento por prefijo de `GEMINI_API_KEY`: claves estándar `AIza...` (Google AI Studio, recomendadas para tier gratuito) → `generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key=...`; claves `AQ.` (`GEMINI_API_KEY.startswith("AQ.")`) → Vertex AI Express (`aiplatform.googleapis.com/v1/publishers/google/models/{model}:generateContent?key=...` con `role: "user"`).
   - Implementar fallback automático hacia OpenRouter (`OPENROUTER_MODEL=google/gemini-2.5-flash-lite`, formato OpenAI Vision compatible; no usar modelos retirados) con contador diario en Redis (`AI_MAX_PAID_CALLS_PER_DAY`) para proteger el presupuesto de `$1 USD`.
   - Implementar `MockVisionProvider` determinístico para pruebas de estrés.
   - _Requisitos: REQ-04_
 
-- [ ] **4.2 Implementar Worker ARQ (`arq_worker.py`) y rate limiter hacia IA**
+- [x] **4.2 Implementar Worker ARQ (`arq_worker.py`) y rate limiter hacia IA**
   - Implementar token-bucket en Redis para respetar `AI_FREE_RPM` sin saturar la API gratuita.
   - Cerrar siempre pools ARQ/Redis (`redis>=5.x`) con `await pool.aclose()` en lugar del método obsoleto `await pool.close()`.
   - Implementar tareas `assess_initial(evidence_id)` y `assess_evolution(new_evidence_id, prev_evidence_id)`: descargar imágenes desde MinIO, invocar `ai_router`, normalizar puntaje, actualizar `incidents` (`current_urgency`, `trend`, `last_ai_eval_at`, `last_ai_evidence_id`, `priority_index`), actualizar `evidences` y registrar evento en `incident_events`.
   - _Requisitos: REQ-03, REQ-04_
 
-- [ ] **4.3 Implementar endpoints operativos de incidentes, ciclo de vida y evidencias oficiales**
+- [x] **4.3 Implementar endpoints operativos de incidentes, ciclo de vida y evidencias oficiales**
   - Implementar `GET /api/incidents`, `GET /api/incidents/geojson` (con filtro `bbox`), `GET /api/incidents/export.csv` y `GET /api/incidents/{id}`.
   - Implementar `PATCH /api/incidents/{id}/status` (`REPORTADO` → `VERIFICADO` → `EN_REPARACION` → `RESUELTO` / `DESCARTADO`) con registro en `incident_events`.
   - Implementar `POST /api/incidents/{id}/official-evidence` permitiendo adjuntar fotos oficiales (`VERIFICACION`, `AVANCE`, `REPARACION_COMPLETA`) y cierre de incidente.

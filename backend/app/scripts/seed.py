@@ -41,9 +41,12 @@ from app.db.session import SessionLocal, engine
 from app.scripts.seed_data import (
     ACTION,
     INFRA_BY_CATEGORY,
+    PHOTO_KIND_BY_CATEGORY,
     QUOTAS,
     SCENARIOS,
     SUMMARY,
+    load_photo,
+    photo_preference,
     render_scene,
     severity_band,
 )
@@ -253,29 +256,41 @@ async def create_incident(session: AsyncSession, idx: int, spot: Spot, status: s
         notes="Reporte ciudadano inicial.", created_at=first)]
     prev_score: Decimal | None = None
     prev_hash: str | None = None
-    last_variant = 0
     last_eval_ev: Evidence | None = None
     confirmations = 0
 
-    async def add_photo(seed_variant: int, severity: float, when: datetime, **kw: Any) -> Evidence:
-        nonlocal prev_hash, last_variant
-        official = kw.get("source_type") == SourceType.OFFICIAL
-        if kw.get("is_duplicate"):  # misma escena que la última foto distinta => Hamming ~0
-            img = process_image(render_scene(idx, severity, last_variant))
-        else:
-            for attempt in range(8):  # garantiza foto visualmente distinta (Hamming > 6)
-                img = process_image(render_scene(idx, severity, seed_variant + attempt, repaired=official))
-                if prev_hash is None or hamming_distance(img.phash, prev_hash) > 6:
-                    break
-            last_variant = seed_variant + attempt
+    photo_kind = PHOTO_KIND_BY_CATEGORY.get(spot.category, "carretera")
+    used_numbers: set[int] = set()
+    last_raw: bytes | None = None
+
+    def choose_photo(severity: float) -> bytes:
+        """Foto real del tipo de infraestructura, distinta (Hamming > 6) de las ya usadas."""
+        for number in photo_preference(severity):
+            raw = load_photo(photo_kind, number)
+            if raw is None or number in used_numbers:
+                continue
+            if prev_hash is None or hamming_distance(process_image(raw).phash, prev_hash) > 6:
+                used_numbers.add(number)
+                return raw
+        # Sin fotos reales disponibles (o agotadas): escena sintética distinta.
+        return bytes(render_scene(idx, severity, len(used_numbers) * 7 + 1))
+
+    async def add_photo(severity: float, when: datetime, raw: bytes | None = None,
+                        repaired: bool = False, **kw: Any) -> Evidence:
+        nonlocal prev_hash, last_raw
+        if repaired:
+            raw = render_scene(idx, 1.0, 900, repaired=True)
+        elif raw is None:
+            raw = choose_photo(severity)
+        img = process_image(raw)
         key = build_media_key(when)
         await storage.upload_bytes(key, img.data)
         ev = Evidence(incident_id=incident.id, minio_key=key, phash=img.phash, captured_at=when,
                       created_at=when, **kw)
         session.add(ev)
         await session.flush()
-        if not kw.get("is_duplicate"):
-            prev_hash = img.phash
+        if not kw.get("is_duplicate") and not repaired:
+            prev_hash, last_raw = img.phash, raw
         return ev
 
     for i, (score, when) in enumerate(zip(scores, times, strict=True)):
@@ -283,7 +298,7 @@ async def create_incident(session: AsyncSession, idx: int, spot: Spot, status: s
         job = AiJobType.INITIAL if i == 0 else AiJobType.EVOLUTION
         delta = None if prev_score is None else s - prev_score
         ev = await add_photo(
-            i * 7, float(s), when, ai_triggered=True, ai_job_type=job, ai_status=AiStatus.COMPLETED,
+            float(s), when, ai_triggered=True, ai_job_type=job, ai_status=AiStatus.COMPLETED,
             score_assigned=s, previous_score=prev_score, delta=delta, model_used="seed-demo-v1",
             reporter_note="Daño visible tras las lluvias." if i == 0 else None,
             ai_notes=None if delta is None else
@@ -302,13 +317,13 @@ async def create_incident(session: AsyncSession, idx: int, spot: Spot, status: s
         incident.recommended_action = ACTION[band]
         last_eval_ev, prev_score = ev, s
         if i in dup_after and n_dups > 0:  # confirmación ciudadana casi idéntica, 0 tokens IA
-            await add_photo(i * 7, float(s), when + timedelta(minutes=rng.randint(10, 40)),
+            await add_photo(float(s), when + timedelta(minutes=rng.randint(10, 40)), raw=last_raw,
                             is_duplicate=True, ai_status=AiStatus.SKIPPED)
             confirmations += 1
             n_dups -= 1
     for _ in range(max(0, min(extra, n_dups))):  # duplicados restantes sobre la última foto
         assert last_eval_ev is not None and prev_score is not None
-        await add_photo((len(scores) - 1) * 7, float(prev_score), times[-1] + timedelta(minutes=50),
+        await add_photo(float(prev_score), times[-1] + timedelta(minutes=50), raw=last_raw,
                         is_duplicate=True, ai_status=AiStatus.SKIPPED)
         confirmations += 1
 
@@ -322,7 +337,7 @@ async def create_incident(session: AsyncSession, idx: int, spot: Spot, status: s
                                     event_type=EventType.STATUS_CHANGED, from_status=current, to_status=nxt,
                                     notes="Cambio de estado (datos de demostración).", created_at=t))
         if nxt == "RESUELTO":
-            await add_photo(900, 1.0, t, source_type=SourceType.OFFICIAL, uploaded_by=actor.id,
+            await add_photo(1.0, t, repaired=True, source_type=SourceType.OFFICIAL, uploaded_by=actor.id,
                             official_stage=OfficialStage.REPARACION_COMPLETA, ai_status=AiStatus.SKIPPED)
             events.append(IncidentEvent(incident_id=incident.id, actor_user_id=actor.id,
                                         event_type=EventType.OFFICIAL_PHOTO, created_at=t,

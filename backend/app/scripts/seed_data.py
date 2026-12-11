@@ -1,9 +1,19 @@
 """Escenarios y generación de imágenes sintéticas para `seed.py --mode=test`."""
 import io
+import os
 import random
 from dataclasses import dataclass
+from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter
+
+# Categoría de POI -> prefijo de los archivos de `fotos_kiro/` (4 tomas por tipo, 1 = leve ... 4 = grave).
+PHOTO_KIND_BY_CATEGORY = {
+    "PUENTE": "puente", "COLEGIO": "colegio", "HOSPITAL": "edificacion",
+    "AGUA_SANEAMIENTO": "drenaje", "ENERGIA": "poste", "VIA_PRINCIPAL": "carretera",
+    "REFUGIO": "edificacion",
+}
+PHOTOS_PER_KIND = 4
 
 INFRA_BY_CATEGORY = {
     "PUENTE": "puente", "COLEGIO": "colegio", "HOSPITAL": "edificacion",
@@ -112,3 +122,23 @@ def render_scene(seed: int, severity: float, variant: int, repaired: bool = Fals
     img.save(out, format="JPEG", quality=88)
     return out.getvalue()
 
+
+
+def photos_dir() -> Path:
+    env = os.environ.get("PHOTOS_DIR")
+    if env:
+        return Path(env)
+    if Path("/srv/fotos_kiro").exists():
+        return Path("/srv/fotos_kiro")
+    return Path(__file__).resolve().parents[3] / "fotos_kiro"
+
+
+def load_photo(kind: str, number: int) -> bytes | None:
+    path = photos_dir() / f"{kind}-{number}.jpg"
+    return path.read_bytes() if path.exists() else None
+
+
+def photo_preference(score: float) -> list[int]:
+    """Orden de preferencia de tomas (1..4) según la severidad: la más cercana primero."""
+    target = 1 if score < 2.4 else 2 if score < 3.2 else 3 if score < 4.0 else 4
+    return sorted(range(1, PHOTOS_PER_KIND + 1), key=lambda n: (abs(n - target), n))

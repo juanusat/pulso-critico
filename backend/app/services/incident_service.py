@@ -200,3 +200,11 @@ def _result(branch: Branch, incident: Incident, is_duplicate: bool = False,
                         place_label=incident.place_label, is_duplicate=is_duplicate,
                         ai_scheduled=ai_scheduled)
 
+
+
+async def refresh_priority(session: AsyncSession, incident: Incident) -> None:
+    """Recalcula `priority_index` leyendo las coordenadas del incidente desde PostGIS."""
+    row = (await session.execute(
+        text("SELECT ST_Y(geom), ST_X(geom) FROM incidents WHERE id = :id"), {"id": incident.id})).one()
+    await recalculate_priority(session, incident, float(row[0]), float(row[1]))
+

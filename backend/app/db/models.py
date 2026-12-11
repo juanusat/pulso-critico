@@ -4,6 +4,7 @@ import enum
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 
 from geoalchemy2 import Geometry
 from sqlalchemy import (
@@ -21,7 +22,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -208,6 +209,8 @@ class Incident(Base):
     last_ai_eval_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_ai_evidence_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     ai_summary: Mapped[str | None] = mapped_column(Text)
+    semaphore: Mapped[str | None] = mapped_column(String(20))
+    ai_details: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     recommended_action: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), index=True

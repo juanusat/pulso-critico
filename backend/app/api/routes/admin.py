@@ -9,6 +9,7 @@ from app.api.deps import RedisDep, SessionDep, require_roles
 from app.core.security import hash_password
 from app.db.models import Role, Ubigeo, UbigeoLevel, User
 from app.schemas.admin import (
+    Metrics,
     SettingsOut,
     SettingsPatch,
     UbigeoOut,
@@ -17,6 +18,7 @@ from app.schemas.admin import (
     UserPatch,
     check_scope,
 )
+from app.services.metrics_service import collect_metrics
 from app.services.settings_service import get_settings_cached, update_settings
 
 AdminUser = Annotated[User, Depends(require_roles(Role.ADMIN))]
@@ -114,3 +116,8 @@ async def search_ubigeos(
         query = query.where(or_(*cond))
     return list((await session.scalars(query)).all())
 
+
+
+@router.get("/metrics", response_model=Metrics)
+async def metrics(_: AdminUser, session: SessionDep, redis: RedisDep) -> Metrics:
+    return await collect_metrics(session, redis)

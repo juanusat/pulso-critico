@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     ai_provider_mode: str = "mock"
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
+    # auto: claves "AQ." -> Vertex AI Express, el resto -> AI Studio. También se puede forzar.
+    gemini_endpoint: str = "auto"
     openrouter_api_key: str = ""
     openrouter_model: str = "google/gemini-2.5-flash-lite"
     ai_free_rpm: int = 10

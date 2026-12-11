@@ -97,3 +97,24 @@ class UbigeoOut(BaseModel):
 
 
 
+
+
+class AiUsage(BaseModel):
+    by_provider: dict[str, int]
+    failures: dict[str, int]
+    paid_calls_today: int
+    paid_calls_limit: int
+
+
+class Metrics(BaseModel):
+    incidents_total: int
+    incidents_by_status: dict[str, int]
+    evidences_total: int
+    duplicates_total: int
+    duplicates_pct: float
+    ai_calls_avoided: int
+    ai_completed: int
+    ai_pending: int
+    ai_failed: int
+    queue_pending: int
+    ai_today: AiUsage

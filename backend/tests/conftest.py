@@ -117,3 +117,53 @@ async def make_user(session: AsyncSession, role: Role, scope: str | None,
     await session.flush()
     return user
 
+
+
+# --- fixtures de reportes (cola falsa, almacenamiento falso, IP única, mundo con POI) -------------
+import pytest  # noqa: E402
+import redis.asyncio as aioredis  # noqa: E402
+from sqlalchemy import delete  # noqa: E402
+
+from app.core import storage  # noqa: E402
+from app.core.queue import get_queue  # noqa: E402
+from app.db.models import CriticalPoi, PoiCategory  # noqa: E402
+from tests.helpers import LAT, LNG, FakeQueue  # noqa: E402
+
+
+@pytest.fixture
+def queue():
+    q = FakeQueue()
+    app.dependency_overrides[get_queue] = lambda: q
+    return q
+
+
+@pytest.fixture
+def uploads(monkeypatch):
+    keys: list[str] = []
+
+    async def fake_upload(key: str, data: bytes, content_type: str = "image/webp") -> None:
+        keys.append(key)
+
+    monkeypatch.setattr(storage, "upload_bytes", fake_upload)
+    return keys
+
+
+@pytest_asyncio.fixture
+async def ip():
+    """IP única por test + limpieza de claves de Redis que comparten las pruebas."""
+    address = f"203.0.113.{uuid.uuid4().int % 250 + 1}"
+    r = aioredis.from_url(get_settings().redis_url)
+    await r.delete("system_settings", f"rl:reports:{address}")
+    yield address
+    await r.delete("system_settings", f"rl:reports:{address}")
+    await r.aclose()
+
+
+@pytest_asyncio.fixture
+async def world(session: AsyncSession, territory):
+    await session.execute(delete(Incident))      # parte sin incidentes previos
+    session.add(CriticalPoi(name="Puente Test", category=PoiCategory.PUENTE, impact_weight=20,
+                            ubigeo_code="140101", geom=f"SRID=4326;POINT({LNG} {LAT})"))
+    await session.flush()
+
+
