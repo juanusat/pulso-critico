@@ -5,12 +5,12 @@ import uuid
 from collections.abc import Iterator
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy import Select, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import CurrentUser, SessionDep, apply_jurisdiction_filter
+from app.api.deps import CurrentUser, RedisDep, SessionDep, apply_jurisdiction_filter
 from app.core.config import get_settings
 from app.core.errors import AppHTTPException
 from app.db.models import (
@@ -35,6 +35,7 @@ from app.schemas.incidents import (
     StatusChanged,
 )
 from app.services import lifecycle_service as lifecycle
+from app.services.events import event_stream, publish_incident_event
 from app.services.image_service import ImageValidationError, process_image
 
 router = APIRouter(prefix="/incidents", tags=["incidentes"])
@@ -134,6 +135,14 @@ async def list_incidents(
         base.order_by(*_order(sort)).limit(page_size).offset((page - 1) * page_size))).all()
     return IncidentPage(items=[_summary(i, lat, lng) for i, lat, lng in rows],
                         total=total, page=page, page_size=page_size)
+
+
+@router.get("/stream")
+async def stream(request: Request, user: CurrentUser, redis: RedisDep) -> StreamingResponse:
+    """Server-Sent Events con los cambios de incidentes dentro de la jurisdicción del usuario."""
+    return StreamingResponse(
+        event_stream(redis, user, request.is_disconnected), media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no", "Connection": "keep-alive"})
 
 
 @router.get("/geojson")
@@ -252,19 +261,20 @@ async def incident_detail(incident_id: uuid.UUID, user: CurrentUser, session: Se
 
 @router.patch("/{incident_id}/status", response_model=StatusChanged)
 async def update_status(incident_id: uuid.UUID, body: StatusChange, user: CurrentUser,
-                        session: SessionDep) -> StatusChanged:
+                        session: SessionDep, redis: RedisDep) -> StatusChanged:
     incident = await _visible_incident(session, user, incident_id, lock=True)
     try:
         previous = await lifecycle.change_status(session, incident, user, body.status, body.notes or None)
     except lifecycle.InvalidTransitionError as exc:
         raise AppHTTPException(409, str(exc), "INVALID_TRANSITION") from exc
     await session.commit()
+    await publish_incident_event(session, redis, incident, "status")
     return StatusChanged(id=incident.id, from_status=previous, status=incident.status)
 
 
 @router.post("/{incident_id}/official-evidence", response_model=OfficialEvidenceCreated, status_code=201)
 async def official_evidence(
-    incident_id: uuid.UUID, user: CurrentUser, session: SessionDep,
+    incident_id: uuid.UUID, user: CurrentUser, session: SessionDep, redis: RedisDep,
     photo: Annotated[UploadFile, File()],
     official_stage: Annotated[OfficialStage, Form()],
     notes: Annotated[str | None, Form(max_length=300)] = None,
@@ -282,6 +292,7 @@ async def official_evidence(
     except lifecycle.InvalidTransitionError as exc:
         raise AppHTTPException(409, str(exc), "INVALID_TRANSITION") from exc
     await session.commit()
+    await publish_incident_event(session, redis, incident, "official_photo")
     return OfficialEvidenceCreated(evidence_id=evidence.id, media_url=_media(evidence.minio_key),
                                    status=incident.status)
 

@@ -14,6 +14,7 @@ from app.core.rate_limit import client_ip, enforce_rate_limit
 from app.db.models import Incident
 from app.schemas.admin import PublicConfig
 from app.schemas.public import PublicIncident, PublicMap, ReportAccepted
+from app.services.events import publish_incident_event
 from app.services.geo_service import OutOfCoverageError
 from app.services.image_service import ImageValidationError, process_image
 from app.services.incident_service import ReportInput, ingest_report
@@ -84,6 +85,9 @@ async def create_report(
         await session.rollback()
         raise AppHTTPException(422, str(exc), code="OUT_OF_COVERAGE") from exc
     await session.commit()
+    incident = await session.get(Incident, result.incident_id)
+    if incident is not None:
+        await publish_incident_event(session, redis, incident, "created" if result.branch == "A" else "confirmed")
 
     for function, args in result.jobs:  # tras el commit: el worker ya puede leer la evidencia
         try:

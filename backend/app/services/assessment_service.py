@@ -60,10 +60,10 @@ def _details(result: InitialAssessmentResult | EvolutionAssessmentResult, model:
 
 async def apply_initial(
     session: AsyncSession, evidence_id: uuid.UUID, result: InitialAssessmentResult, model: str
-) -> bool:
+) -> Incident | None:
     ev = await session.get(Evidence, evidence_id)
     if ev is None or ev.ai_status != AiStatus.PENDING:
-        return False
+        return None
     incident = await session.get(Incident, ev.incident_id, with_for_update=True)
     assert incident is not None
     now = datetime.now(UTC)
@@ -82,7 +82,7 @@ async def apply_initial(
                               notes=f"Urgencia {score} ({model})"))
     await session.flush()
     await refresh_priority(session, incident)
-    return True
+    return incident
 
 
 def trend_from_delta(delta: Decimal) -> Trend:
@@ -92,10 +92,10 @@ def trend_from_delta(delta: Decimal) -> Trend:
 async def apply_evolution(
     session: AsyncSession, new_id: uuid.UUID, previous_score: Decimal,
     result: EvolutionAssessmentResult, model: str,
-) -> bool:
+) -> Incident | None:
     ev = await session.get(Evidence, new_id)
     if ev is None or ev.ai_status != AiStatus.PENDING:
-        return False
+        return None
     incident = await session.get(Incident, ev.incident_id, with_for_update=True)
     assert incident is not None
     now = datetime.now(UTC)
@@ -116,7 +116,7 @@ async def apply_evolution(
                               notes=f"{previous} → {score} ({delta:+.1f}), {trend.value} ({model})"))
     await session.flush()
     await refresh_priority(session, incident)
-    return True
+    return incident
 
 
 async def mark_failed(session: AsyncSession, evidence_id: uuid.UUID, reason: str) -> None:

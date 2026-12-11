@@ -18,6 +18,7 @@ from app.db.models import AiJobType, AiStatus, Evidence, Incident
 from app.db.session import SessionLocal, engine
 from app.services import assessment_service as svc
 from app.services.ai_router import AiRouter
+from app.services.events import publish_incident_event
 
 log = logging.getLogger(__name__)
 
@@ -58,9 +59,11 @@ async def assess_initial(ctx: dict[str, Any], evidence_id: str) -> str:
         await _fail_or_retry(ctx, eid, exc)
         return "fallido"
     async with factory() as session:
-        applied = await svc.apply_initial(session, eid, result, model)
+        incident = await svc.apply_initial(session, eid, result, model)
         await session.commit()
-    return f"ok:{model}" if applied else "omitido"
+        if incident is not None:
+            await publish_incident_event(session, ctx["rds"], incident, "assessed")
+    return f"ok:{model}" if incident is not None else "omitido"
 
 
 async def assess_evolution(ctx: dict[str, Any], new_evidence_id: str, prev_evidence_id: str) -> str:
@@ -80,9 +83,11 @@ async def assess_evolution(ctx: dict[str, Any], new_evidence_id: str, prev_evide
         await _fail_or_retry(ctx, new_id, exc)
         return "fallido"
     async with factory() as session:
-        applied = await svc.apply_evolution(session, new_id, context.previous_score, result, model)
+        incident = await svc.apply_evolution(session, new_id, context.previous_score, result, model)
         await session.commit()
-    return f"ok:{model}" if applied else "omitido"
+        if incident is not None:
+            await publish_incident_event(session, ctx["rds"], incident, "assessed")
+    return f"ok:{model}" if incident is not None else "omitido"
 
 
 async def requeue_stale_pending(ctx: dict[str, Any]) -> int:

@@ -3,11 +3,13 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
+import redis.asyncio as aioredis
 from arq import Retry
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import storage
+from app.core.config import get_settings
 from app.db.models import AiStatus, EventType, Evidence, IncidentEvent, Trend
 from app.schemas.ai import EvolutionAssessmentResult, InitialAssessmentResult
 from app.services.ai_router import AiRouter, AllProvidersFailedError, MockVisionProvider
@@ -52,7 +54,8 @@ def make_ctx(session: AsyncSession, router, job_try: int = 1) -> dict:
     async def factory():
         yield session
 
-    return {"session_factory": factory, "router": router, "redis": FakeArqRedis(), "job_try": job_try}
+    return {"session_factory": factory, "router": router, "redis": FakeArqRedis(), "job_try": job_try,
+            "rds": aioredis.from_url(get_settings().redis_url)}
 
 
 @pytest.fixture(autouse=True)
