@@ -149,13 +149,13 @@
 
 ## Fase 6: Dashboard Operativo de Entidades (Leaflet + GeoJSON + Histórico) (Horas 31–38)
 
-- [ ] **6.1 Construir Login y Dashboard Principal con Mapa Leaflet + MarkerCluster + GeoJSON**
+- [x] **6.1 Construir Login y Dashboard Principal con Mapa Leaflet + MarkerCluster + GeoJSON**
   - Implementar `LoginPage.tsx` y rutas protegidas según rol (`ADMIN`, `NACIONAL`, `REGIONAL`, `LOCAL`).
   - Renderizar mapa principal con OpenStreetMap, capa GeoJSON del polígono de jurisdicción del usuario (`GET /api/jurisdiction/boundary`) y `leaflet.markercluster` coloreado por `urgency_score` (1.0–5.0) con indicador de tendencia.
   - Construir lista lateral priorizada por `priority_index`, barra de filtros combinables y botón de descarga CSV.
   - _Requisitos: REQ-05, REQ-08_
 
-- [ ] **6.2 Construir Drawer/Vista de Detalle con Histórico Visual y Ciclo de Vida**
+- [x] **6.2 Construir Drawer/Vista de Detalle con Histórico Visual y Ciclo de Vida**
   - Mostrar lugar identificado, UBIGEO, servicio crítico cercano, puntaje `1.0–5.0`, tendencia y recomendación técnica.
   - Construir línea de tiempo cronológica de evidencias ciudadanas y oficiales (distinguiendo duplicados, capturas sin IA <2h, evaluaciones iniciales y evaluaciones de evolución con `delta`).
   - Agregar comparador visual lado a lado ("Antes vs. Después") entre dos capturas del histórico.

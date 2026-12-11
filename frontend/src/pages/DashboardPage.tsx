@@ -1,0 +1,170 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ApiError, api } from '../api/client'
+import type {
+  IncidentFilters, IncidentGeoJson, IncidentPage, IncidentStreamEvent, IncidentSummary,
+} from '../api/types'
+import IncidentDrawer from '../components/panel/IncidentDrawer'
+import IncidentList from '../components/panel/IncidentList'
+import IncidentMap, { type BoundaryFeature } from '../components/panel/IncidentMap'
+import FilterBar from '../components/panel/FilterBar'
+import { useDebounced } from '../hooks/useDebounced'
+import { useIncidentStream } from '../hooks/useIncidentStream'
+import { type Toast, beep, describeEvent, isAlert } from '../lib/alerts'
+
+const PAGE_SIZE = 40
+const SOUND_KEY = 'pc.sound'
+
+export default function DashboardPage() {
+  const [filters, setFilters] = useState<IncidentFilters>({})
+  const debounced = useDebounced(filters, 350)
+  const [items, setItems] = useState<IncidentSummary[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [loading, setLoading] = useState(true)
+  const [features, setFeatures] = useState<IncidentGeoJson['features']>([])
+  const [truncated, setTruncated] = useState(false)
+  const [bbox, setBbox] = useState<string | undefined>()
+  const [boundary, setBoundary] = useState<BoundaryFeature | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [focus, setFocus] = useState<{ lat: number; lng: number; nonce: number } | null>(null)
+  const [tab, setTab] = useState<'mapa' | 'lista'>('mapa')
+  const [error, setError] = useState<string | null>(null)
+  const [refresh, setRefresh] = useState(0)
+  const [drawerVersion, setDrawerVersion] = useState(0)
+  const [toasts, setToasts] = useState<Toast[]>([])
+  const [flashing, setFlashing] = useState<Set<string>>(new Set())
+  const [sound, setSound] = useState(() => localStorage.getItem(SOUND_KEY) !== 'off')
+  const toastId = useRef(0)
+  const selectedRef = useRef<string | null>(null)
+  selectedRef.current = selectedId
+  const refreshTimer = useRef<number | undefined>(undefined)
+
+  // Jurisdicción
+  useEffect(() => {
+    api<BoundaryFeature>('/jurisdiction/boundary', { auth: true }).then(setBoundary).catch(() => undefined)
+  }, [])
+
+  // Lista priorizada (se reinicia al cambiar filtros o llegar eventos)
+  useEffect(() => {
+    const controller = new AbortController()
+    setLoading(true)
+    setError(null)
+    api<IncidentPage>('/incidents', { auth: true, query: { ...debounced, page: 1, page_size: PAGE_SIZE }, signal: controller.signal })
+      .then((r) => { setItems(r.items); setTotal(r.total); setPage(1) })
+      .catch((e: unknown) => { if (!(e instanceof DOMException)) setError(e instanceof ApiError ? e.message : 'No se pudo cargar la lista.') })
+      .finally(() => setLoading(false))
+    return () => controller.abort()
+  }, [debounced, refresh])
+
+  // Marcadores del encuadre actual
+  useEffect(() => {
+    if (!bbox) return
+    const controller = new AbortController()
+    api<IncidentGeoJson>('/incidents/geojson', { auth: true, query: { ...debounced, bbox }, signal: controller.signal })
+      .then((g) => { setFeatures(g.features); setTruncated(g.truncated) })
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [debounced, bbox, refresh])
+
+  async function loadMore() {
+    setLoading(true)
+    try {
+      const next = page + 1
+      const r = await api<IncidentPage>('/incidents', { auth: true, query: { ...debounced, page: next, page_size: PAGE_SIZE } })
+      setItems((prev) => [...prev, ...r.items.filter((n) => !prev.some((p) => p.id === n.id))])
+      setPage(next)
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'No se pudo cargar más.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const onStream = useCallback((e: IncidentStreamEvent) => {
+    window.clearTimeout(refreshTimer.current)
+    refreshTimer.current = window.setTimeout(() => setRefresh((n) => n + 1), 800)
+    if (e.id === selectedRef.current) setDrawerVersion((n) => n + 1)
+    setFlashing((prev) => new Set(prev).add(e.id))
+    window.setTimeout(() => setFlashing((prev) => { const n = new Set(prev); n.delete(e.id); return n }), 6000)
+    if (isAlert(e) || e.kind === 'status') {
+      const id = ++toastId.current
+      setToasts((prev) => [...prev.slice(-3), { id, tone: isAlert(e) ? 'alert' : 'info', text: describeEvent(e), incidentId: e.id }])
+      window.setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 9000)
+    }
+    if (isAlert(e) && localStorage.getItem(SOUND_KEY) !== 'off') beep()
+  }, [])
+  const stream = useIncidentStream(onStream)
+
+  function select(id: string, at?: { lat: number; lng: number }) {
+    setSelectedId(id)
+    if (at) setFocus({ ...at, nonce: Date.now() })
+  }
+
+  const dot = stream === 'live' ? 'bg-green-500' : stream === 'connecting' ? 'bg-amber-400' : 'bg-red-500'
+  const dotText = stream === 'live' ? 'En vivo' : stream === 'connecting' ? 'Conectando…' : 'Sin tiempo real'
+
+  const listPane = (
+    <div className="flex h-full flex-col bg-white">
+      <FilterBar filters={filters} onChange={setFilters} total={total} />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {error && <p role="alert" className="m-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+        <IncidentList items={items} selectedId={selectedId} flashing={flashing} loading={loading}
+          hasMore={items.length < total} onMore={() => void loadMore()}
+          onSelect={(i) => { select(i.id, { lat: i.lat, lng: i.lng }); setTab('mapa') }} />
+      </div>
+    </div>
+  )
+
+  return (
+    <div className="flex h-full flex-col lg:flex-row">
+      <div className="flex border-b border-slate-200 bg-white lg:hidden" role="tablist">
+        {(['mapa', 'lista'] as const).map((t) => (
+          <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
+            className={`flex-1 py-2.5 text-sm font-semibold ${tab === t ? 'border-b-2 border-sky-600 text-sky-700' : 'text-slate-500'}`}>
+            {t === 'mapa' ? 'Mapa' : `Lista (${total})`}
+          </button>
+        ))}
+      </div>
+
+      <section className={`min-h-0 lg:block lg:w-[380px] lg:shrink-0 lg:border-r lg:border-slate-200 ${tab === 'lista' ? 'flex-1' : 'hidden'}`} aria-label="Cola de trabajo">
+        {listPane}
+      </section>
+
+      <section className={`relative min-h-0 flex-1 lg:block ${tab === 'mapa' ? '' : 'hidden'}`} aria-label="Mapa">
+        <IncidentMap features={features} boundary={boundary} selectedId={selectedId} focus={focus}
+          onSelect={(id) => { const f = features.find((x) => x.properties.id === id); select(id, f ? { lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] } : undefined) }}
+          onViewport={setBbox} />
+
+        <div className="pointer-events-none absolute left-3 top-3 z-[900] flex flex-col gap-2">
+          <div className="pointer-events-auto flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 text-xs font-medium shadow ring-1 ring-slate-200">
+            <span className={`h-2.5 w-2.5 rounded-full ${dot}`} aria-hidden="true" />
+            <span role="status">{dotText}</span>
+            <button type="button" aria-pressed={sound} aria-label="Alertas sonoras" title="Alertas sonoras"
+              onClick={() => { const next = !sound; setSound(next); localStorage.setItem(SOUND_KEY, next ? 'on' : 'off'); if (next) beep() }}
+              className="ml-1 rounded px-1 text-base leading-none">{sound ? '🔔' : '🔕'}</button>
+          </div>
+          {truncated && (
+            <p className="pointer-events-auto max-w-xs rounded-lg bg-amber-100 px-3 py-1.5 text-xs text-amber-900 shadow">
+              Se muestran los 10 000 incidentes de mayor prioridad. Acerca el mapa o aplica filtros para ver el resto.
+            </p>
+          )}
+        </div>
+
+        <div className="pointer-events-none absolute bottom-6 left-3 z-[900] flex max-w-[calc(100%-1.5rem)] flex-col gap-2 sm:max-w-sm" aria-live="assertive">
+          {toasts.map((t) => (
+            <button key={t.id} type="button" onClick={() => select(t.incidentId)}
+              className={`pointer-events-auto rounded-xl px-3 py-2 text-left text-sm font-medium text-white shadow-lg ${t.tone === 'alert' ? 'bg-red-600' : 'bg-slate-800'}`}>
+              {t.text}
+            </button>
+          ))}
+        </div>
+
+        {selectedId && (
+          <IncidentDrawer incidentId={selectedId} version={drawerVersion} onClose={() => setSelectedId(null)}
+            onChanged={() => setRefresh((n) => n + 1)} />
+        )}
+      </section>
+    </div>
+  )
+}
+

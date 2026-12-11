@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { usePublicConfig } from '../hooks/usePublicConfig'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
+import { useAuth } from '../auth/AuthContext'
 import { useQueue } from '../offline/syncManager'
 
 function Logo() {
@@ -16,17 +17,18 @@ export default function Layout() {
   const online = useOnlineStatus()
   const { config } = usePublicConfig()
   const { pending } = useQueue()
+  const { user } = useAuth()
   const waiting = pending.filter((p) => p.status !== 'rejected').length
 
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-[1100] bg-slate-900 pt-[env(safe-area-inset-top)] shadow">
-        <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-2">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
           <NavLink to="/" className="flex items-center gap-2 text-white">
             <Logo />
             <span className="whitespace-nowrap text-base font-semibold tracking-tight">Pulso Crítico</span>
           </NavLink>
-          <nav className="ml-auto flex items-center gap-0.5" aria-label="Principal">
+          <nav className="-mx-1 flex w-full items-center gap-0.5 overflow-x-auto pb-1 sm:ml-auto sm:w-auto sm:pb-0" aria-label="Principal">
             <NavLink to="/" end className={link}>
               Reportar
               {waiting > 0 && (
@@ -37,6 +39,9 @@ export default function Layout() {
             </NavLink>
             <NavLink to="/seguimiento" className={link}>
               Seguimiento
+            </NavLink>
+            <NavLink to={user ? '/panel' : '/ingresar'} className={link}>
+              {user ? 'Panel' : 'Entidades'}
             </NavLink>
             {config?.public_map_enabled && (
               <NavLink to="/mapa" className={link}>

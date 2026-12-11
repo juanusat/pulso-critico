@@ -105,7 +105,7 @@ async function send(path: string, opts: RequestOptions, token: string | null): P
   }
 }
 
-export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+async function request(path: string, opts: RequestOptions): Promise<Response> {
   let res = await send(path, opts, opts.auth ? tokens.access : null)
   if (res.status === 401 && opts.auth && (await tryRefresh())) {
     res = await send(path, opts, tokens.access)
@@ -120,7 +120,17 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
     if (res.status === 401 && opts.auth) tokens.clear()
     throw new ApiError(res.status, body.detail ?? 'Ocurrió un error inesperado.', body.code)
   }
+  return res
+}
+
+export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+  const res = await request(path, opts)
   if (res.status === 204) return undefined as T
   return (await res.json()) as T
+}
+
+/** Descarga binaria autenticada (p. ej. CSV): `<a href>` no puede enviar el header Authorization. */
+export async function apiBlob(path: string, opts: RequestOptions = {}): Promise<Blob> {
+  return (await request(path, opts)).blob()
 }
 
