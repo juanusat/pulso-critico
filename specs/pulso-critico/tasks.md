@@ -126,20 +126,20 @@
 
 ## Fase 5: Frontend React+Vite, PWA Offline-First y Portal Ciudadano (Horas 23–31)
 
-- [ ] **5.1 Inicializar Frontend React + TypeScript + Tailwind + Vite (`:4130`) + PWA**
+- [x] **5.1 Inicializar Frontend React + TypeScript + Tailwind + Vite (`:4130`) + PWA**
   - Configurar `vite.config.ts` en puerto `4130` con proxies `/api` y `/media`.
   - Configurar `vite-plugin-pwa` con manifest completo, iconos instalables, Service Worker y caché acotado para tiles de OpenStreetMap.
   - Crear capa API (`src/api/client.ts`) con manejo de JWT y estado de conexión (`useOnlineStatus`).
   - _Requisitos: REQ-01, REQ-10_
 
-- [ ] **5.2 Implementar Cola Offline en IndexedDB y Formulario de Reporte Ciudadano**
+- [x] **5.2 Implementar Cola Offline en IndexedDB y Formulario de Reporte Ciudadano**
   - Implementar `src/offline/db.ts` y `syncManager.ts` para guardar reportes cuando no hay internet y sincronizarlos automáticamente al reconectar.
   - Implementar compresión de imagen a WebP en cliente (`canvas.toBlob('image/webp', 0.8)`).
   - Construir `PublicReportPage.tsx`: cámara/galería, GPS automático + ajuste fino en mini-mapa Leaflet, indicador de cola pendiente y vista de `tracking_code`.
   - Construir `TrackingPage.tsx` para consultar el estado y diagnóstico de un reporte mediante `tracking_code`.
   - _Requisitos: REQ-01, REQ-02_
 
-- [ ] **5.3 Construir Mapa Público Condicional (`PublicMapPage.tsx`)**
+- [x] **5.3 Construir Mapa Público Condicional (`PublicMapPage.tsx`)**
   - Consultar `GET /api/public/config` al cargar la app.
   - Si `public_map_enabled === false`, ocultar enlace y mostrar aviso limpio redirigiendo al formulario de reporte.
   - Si `public_map_enabled === true`, solicitar ubicación del usuario, renderizar círculo visual del radio máximo (`public_map_max_radius_km`), cargar incidentes dentro del radio con Leaflet + MarkerCluster y mostrar tarjetas públicas anonimizadas.

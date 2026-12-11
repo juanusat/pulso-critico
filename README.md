@@ -10,7 +10,7 @@ PWA offline-first y centro de comando geoespacial para evaluar daños en infraes
 cp .env.example .env            # completar contraseñas y claves de IA
 docker compose up -d --build postgis redis minio fastapi worker
 curl http://127.0.0.1:4131/api/health
-cd frontend && npm run dev      # puerto 4130 (Fase 5)
+cd frontend && npm install && npm run dev   # puerto 4130
 ```
 
 Producción: `docker compose --profile prod up -d --build` (Nginx en `0.0.0.0:4130`).
