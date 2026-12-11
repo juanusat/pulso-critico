@@ -9,7 +9,7 @@ from collections.abc import AsyncIterator
 # Los tests corren en el host: apuntan a los puertos publicados en 127.0.0.1.
 os.environ["POSTGRES_HOST"] = os.environ.get("TEST_POSTGRES_HOST", "127.0.0.1")
 os.environ["POSTGRES_PORT"] = os.environ.get("TEST_POSTGRES_PORT", "4132")
-os.environ["REDIS_URL"] = os.environ.get("TEST_REDIS_URL", "redis://127.0.0.1:4133/0")
+os.environ["REDIS_URL"] = os.environ.get("TEST_REDIS_URL", "redis://127.0.0.1:4133/15")
 os.environ["MINIO_ENDPOINT"] = os.environ.get("TEST_MINIO_ENDPOINT", "127.0.0.1:4134")
 os.environ.setdefault("JWT_SECRET", "secreto-de-pruebas-no-usar-en-produccion")
 # Base de datos propia: los tests no deben chocar con los datos del seed.
@@ -167,3 +167,13 @@ async def world(session: AsyncSession, territory):
     await session.flush()
 
 
+
+
+@pytest_asyncio.fixture
+async def redis_clean():
+    """Vacía la base de Redis dedicada a tests (caché de geometrías, ajustes, límites)."""
+    r = aioredis.from_url(get_settings().redis_url)
+    await r.flushdb()
+    yield
+    await r.flushdb()
+    await r.aclose()

@@ -186,3 +186,40 @@ export interface IncidentFilters {
   search?: string
 }
 
+
+export type ZoneLevel = 'DEP' | 'PROV' | 'DIST'
+
+export interface ZoneProperties {
+  code: string
+  name: string
+  dep_name: string
+  prov_name: string | null
+  active_count: number
+  max_urgency: number | null
+  damage_index: number
+  priority_sum: number
+}
+
+export interface ZonesGeoJson {
+  type: 'FeatureCollection'
+  level: ZoneLevel
+  max_damage_index: number
+  features: { type: 'Feature'; id: string; geometry: GeoJSON.Geometry; properties: ZoneProperties }[]
+}
+
+export type PoiCategory = 'HOSPITAL' | 'PUENTE' | 'COLEGIO' | 'AGUA_SANEAMIENTO' | 'ENERGIA' | 'VIA_PRINCIPAL' | 'REFUGIO'
+
+export interface CriticalPoiItem {
+  id: string
+  name: string
+  category: PoiCategory
+  impact_weight: number
+  lat: number
+  lng: number
+}
+
+export interface PoisResponse {
+  items: CriticalPoiItem[]
+  truncated: boolean
+}
+

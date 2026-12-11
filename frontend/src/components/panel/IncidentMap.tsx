@@ -1,9 +1,11 @@
 import L from 'leaflet'
 import 'leaflet.markercluster/dist/MarkerCluster.Default.css'
 import 'leaflet/dist/leaflet.css'
+import { HeatLayer } from 'leaflet.heat'
 import { MarkerClusterGroup } from 'leaflet.markercluster'
 import { useEffect, useRef } from 'react'
-import type { IncidentFeature } from '../../api/types'
+import type { CriticalPoiItem, IncidentFeature, ZonesGeoJson } from '../../api/types'
+import { type LayerState, POI_STYLE, heatWeight, zoneColor } from '../../lib/layers'
 import { OSM_ATTR, OSM_URL } from '../MiniMapPicker'
 import { type Trend, urgencyColor } from '../../lib/labels'
 
@@ -18,9 +20,12 @@ interface Props {
   boundary: BoundaryFeature | null
   selectedId: string | null
   focus: { lat: number; lng: number; nonce: number } | null
+  layers: LayerState
+  zones: ZonesGeoJson | null
+  pois: CriticalPoiItem[]
   onSelect: (id: string) => void
-  /** `min_lat,min_lng,max_lat,max_lng` del encuadre actual (tras mover/zoom). */
-  onViewport: (bbox: string) => void
+  /** `min_lat,min_lng,max_lat,max_lng` del encuadre actual y su zoom (tras mover/zoom). */
+  onViewport: (bbox: string, zoom: number) => void
 }
 
 const ARROW: Record<Trend, string> = { INICIAL: '', EMPEORANDO: '↑', ESTABLE: '→', MEJORANDO: '↓' }
@@ -39,13 +44,19 @@ function icon(f: IncidentFeature, selected: boolean): L.DivIcon {
   })
 }
 
-export default function IncidentMap({ features, boundary, selectedId, focus, onSelect, onViewport }: Props) {
+const escapeHtml = (s: string): string =>
+  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c)
+
+export default function IncidentMap({ features, boundary, selectedId, focus, layers, zones, pois, onSelect, onViewport }: Props) {
   const el = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const cluster = useRef<MarkerClusterGroup | null>(null)
   const markers = useRef(new Map<string, { marker: L.Marker; feature: IncidentFeature }>())
   const urgencyOf = useRef(new WeakMap<object, number>())
   const boundaryLayer = useRef<L.GeoJSON | null>(null)
+  const heat = useRef<HeatLayer | null>(null)
+  const zonesLayer = useRef<L.GeoJSON | null>(null)
+  const poisLayer = useRef<L.LayerGroup | null>(null)
   const fitted = useRef(false)
   const selectRef = useRef(onSelect)
   selectRef.current = onSelect
@@ -58,6 +69,8 @@ export default function IncidentMap({ features, boundary, selectedId, focus, onS
     if (!el.current || map.current) return
     const m = L.map(el.current, { preferCanvas: true }).setView([-9.19, -75.0], 5)
     L.tileLayer(OSM_URL, { maxZoom: 19, attribution: OSM_ATTR }).addTo(m)
+    // Las zonas coloreadas van bajo las líneas y los marcadores.
+    m.createPane('zones').style.zIndex = '350'
     const group = new MarkerClusterGroup({
       showCoverageOnHover: false,
       chunkedLoading: true,
@@ -80,7 +93,7 @@ export default function IncidentMap({ features, boundary, selectedId, focus, onS
       window.clearTimeout(timer)
       timer = window.setTimeout(() => {
         const b = m.getBounds()
-        viewportRef.current([b.getSouth(), b.getWest(), b.getNorth(), b.getEast()].map((n) => n.toFixed(5)).join(','))
+        viewportRef.current([b.getSouth(), b.getWest(), b.getNorth(), b.getEast()].map((n) => n.toFixed(5)).join(','), m.getZoom())
       }, 350)
     })
     map.current = m
@@ -93,6 +106,9 @@ export default function IncidentMap({ features, boundary, selectedId, focus, onS
       map.current = null
       cluster.current = null
       boundaryLayer.current = null
+      heat.current = null
+      zonesLayer.current = null
+      poisLayer.current = null
       markers.current.clear()
     }
   }, [])
@@ -133,6 +149,78 @@ export default function IncidentMap({ features, boundary, selectedId, focus, onS
     })
     group.addLayers(created)
   }, [features])
+
+
+  // Visibilidad de los marcadores agrupados
+  useEffect(() => {
+    const m = map.current
+    const group = cluster.current as unknown as L.Layer | null
+    if (!m || !group) return
+    if (layers.markers && !m.hasLayer(group)) m.addLayer(group)
+    if (!layers.markers && m.hasLayer(group)) m.removeLayer(group)
+  }, [layers.markers])
+
+  // Mapa de calor de severidad
+  useEffect(() => {
+    const m = map.current
+    if (!m) return
+    if (!layers.heat) {
+      if (heat.current) m.removeLayer(heat.current as unknown as L.Layer)
+      heat.current = null
+      return
+    }
+    const points = features.map((f): [number, number, number] => [
+      f.geometry.coordinates[1], f.geometry.coordinates[0], heatWeight(f.properties.current_urgency)])
+    if (heat.current) heat.current.setLatLngs(points)
+    else {
+      heat.current = new HeatLayer(points, {
+        radius: 30, blur: 24, max: 1, minOpacity: 0.3,
+        gradient: { 0.25: '#16a34a', 0.5: '#facc15', 0.75: '#f97316', 1: '#dc2626' },
+      })
+      m.addLayer(heat.current as unknown as L.Layer)
+    }
+  }, [layers.heat, features])
+
+  // Zonas coloreadas por daño acumulado (coropleta)
+  useEffect(() => {
+    const m = map.current
+    if (!m) return
+    zonesLayer.current?.remove()
+    zonesLayer.current = null
+    if (!layers.zones || !zones) return
+    const peak = zones.max_damage_index
+    const layer = L.geoJSON(zones as unknown as GeoJSON.FeatureCollection, {
+      pane: 'zones',
+      style: (f) => {
+        const damage = (f?.properties as { damage_index?: number } | undefined)?.damage_index ?? 0
+        return { color: '#475569', weight: 1, fillColor: zoneColor(damage, peak), fillOpacity: damage > 0 ? 0.5 : 0.1 }
+      },
+      onEachFeature: (f, l) => {
+        const p = f.properties as ZonesGeoJson['features'][number]['properties']
+        const detail = p.active_count === 0
+          ? 'Sin incidentes activos'
+          : `${p.active_count} ${p.active_count === 1 ? 'incidente activo' : 'incidentes activos'} · urgencia máx. ${p.max_urgency?.toFixed(1) ?? '—'} · índice ${p.damage_index.toFixed(1)}`
+        l.bindTooltip(`<strong>${escapeHtml(p.name)}</strong><br/>${detail}`, { sticky: true })
+        l.on('click', () => { if (l instanceof L.Polygon) m.fitBounds(l.getBounds(), { padding: [30, 30], maxZoom: 14 }) })
+      },
+    }).addTo(m)
+    zonesLayer.current = layer
+  }, [layers.zones, zones])
+
+  // Infraestructura crítica
+  useEffect(() => {
+    const m = map.current
+    if (!m) return
+    poisLayer.current?.remove()
+    poisLayer.current = null
+    if (!layers.pois || pois.length === 0) return
+    const group = L.layerGroup(pois.map((p) => {
+      const style = POI_STYLE[p.category]
+      return L.circleMarker([p.lat, p.lng], { radius: 6, color: '#fff', weight: 1.5, fillColor: style.color, fillOpacity: 0.95 })
+        .bindTooltip(`${escapeHtml(p.name)} · ${style.label}`, { direction: 'top' })
+    })).addTo(m)
+    poisLayer.current = group
+  }, [layers.pois, pois])
 
   // Selección
   useEffect(() => {

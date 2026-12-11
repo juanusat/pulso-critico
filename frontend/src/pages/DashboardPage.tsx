@@ -1,20 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, api } from '../api/client'
 import type {
-  IncidentFilters, IncidentGeoJson, IncidentPage, IncidentStreamEvent, IncidentSummary,
+  CriticalPoiItem, IncidentFilters, IncidentGeoJson, IncidentPage, IncidentStreamEvent, IncidentSummary, PoisResponse, ZonesGeoJson,
 } from '../api/types'
+import { useAuth } from '../auth/AuthContext'
 import IncidentDrawer from '../components/panel/IncidentDrawer'
 import IncidentList from '../components/panel/IncidentList'
 import IncidentMap, { type BoundaryFeature } from '../components/panel/IncidentMap'
 import FilterBar from '../components/panel/FilterBar'
+import LayerControl from '../components/panel/LayerControl'
 import { useDebounced } from '../hooks/useDebounced'
 import { useIncidentStream } from '../hooks/useIncidentStream'
 import { type Toast, beep, describeEvent, isAlert } from '../lib/alerts'
+import { POI_MIN_ZOOM, defaultZoneLevel, loadLayers, saveLayers, zoneLevelsFor, type LayerState } from '../lib/layers'
 
 const PAGE_SIZE = 40
 const SOUND_KEY = 'pc.sound'
 
 export default function DashboardPage() {
+  const { user } = useAuth()
   const [filters, setFilters] = useState<IncidentFilters>({})
   const debounced = useDebounced(filters, 350)
   const [items, setItems] = useState<IncidentSummary[]>([])
@@ -24,6 +28,10 @@ export default function DashboardPage() {
   const [features, setFeatures] = useState<IncidentGeoJson['features']>([])
   const [truncated, setTruncated] = useState(false)
   const [bbox, setBbox] = useState<string | undefined>()
+  const [zoom, setZoom] = useState(5)
+  const [layers, setLayers] = useState<LayerState>(loadLayers)
+  const [zones, setZones] = useState<ZonesGeoJson | null>(null)
+  const [pois, setPois] = useState<CriticalPoiItem[]>([])
   const [boundary, setBoundary] = useState<BoundaryFeature | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [focus, setFocus] = useState<{ lat: number; lng: number; nonce: number } | null>(null)
@@ -38,6 +46,36 @@ export default function DashboardPage() {
   const selectedRef = useRef<string | null>(null)
   selectedRef.current = selectedId
   const refreshTimer = useRef<number | undefined>(undefined)
+
+  const levels = user ? zoneLevelsFor(user) : (['DIST'] as const)
+  const zoneLevel = layers.zoneLevel && (levels as readonly string[]).includes(layers.zoneLevel)
+    ? layers.zoneLevel : user ? defaultZoneLevel(user) : 'DIST'
+  const debouncedBbox = useDebounced(bbox, 300)
+
+  function changeLayers(next: LayerState) {
+    setLayers(next)
+    saveLayers(next)
+  }
+
+  // Zonas por daño acumulado
+  useEffect(() => {
+    if (!layers.zones) return
+    const controller = new AbortController()
+    api<ZonesGeoJson>('/incidents/zones', { auth: true, query: { level: zoneLevel }, signal: controller.signal })
+      .then(setZones)
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [layers.zones, zoneLevel, refresh])
+
+  // Infraestructura crítica del encuadre (solo con zoom suficiente)
+  useEffect(() => {
+    if (!layers.pois || !debouncedBbox || zoom < POI_MIN_ZOOM) { setPois([]); return }
+    const controller = new AbortController()
+    api<PoisResponse>('/pois', { auth: true, query: { bbox: debouncedBbox }, signal: controller.signal })
+      .then((r) => setPois(r.items))
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [layers.pois, debouncedBbox, zoom])
 
   // Jurisdicción
   useEffect(() => {
@@ -133,9 +171,12 @@ export default function DashboardPage() {
       <section className={`relative min-h-0 flex-1 lg:block ${tab === 'mapa' ? '' : 'hidden'}`} aria-label="Mapa">
         <IncidentMap features={features} boundary={boundary} selectedId={selectedId} focus={focus}
           onSelect={(id) => { const f = features.find((x) => x.properties.id === id); select(id, f ? { lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] } : undefined) }}
-          onViewport={setBbox} />
+          layers={layers} zones={zones} pois={pois}
+          onViewport={(b, z) => { setBbox(b); setZoom(z) }} />
+        <LayerControl layers={layers} levels={[...levels]} zoneLevel={zoneLevel} zoom={zoom}
+          peak={zones?.max_damage_index ?? 0} onChange={changeLayers} />
 
-        <div className="pointer-events-none absolute left-3 top-3 z-[900] flex flex-col gap-2">
+        <div className="pointer-events-none absolute left-14 top-3 z-[900] flex flex-col gap-2">
           <div className="pointer-events-auto flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 text-xs font-medium shadow ring-1 ring-slate-200">
             <span className={`h-2.5 w-2.5 rounded-full ${dot}`} aria-hidden="true" />
             <span role="status">{dotText}</span>
