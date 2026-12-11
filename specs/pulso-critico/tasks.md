@@ -166,13 +166,13 @@
 
 ## Fase 7: Panel Admin, Modo `stress` y Hardening de Alta Demanda (Horas 38–42)
 
-- [ ] **7.1 Construir Panel de Administración (`AdminPage.tsx`)**
+- [x] **7.1 Construir Panel de Administración (`AdminPage.tsx`)**
   - Sección **Configuración de Mapa Público:** switch de `public_map_enabled`, slider/input numérico de `public_map_max_radius_km` (0.5 a 50 km), parámetros de deduplicación/evolución y guardado inmediato.
   - Sección **Gestión de Cuentas y Jurisdicciones:** tabla de usuarios, modal de creación/edición con selector de rol y buscador de UBIGEO (Departamento/Provincia/Distrito).
   - Sección **Observabilidad en Vivo:** tarjetas con total de incidentes, % de duplicados bloqueados (ahorro de tokens IA), tamaño de cola Redis y consumo diario de Gemini vs OpenRouter.
   - _Requisitos: REQ-05, REQ-06_
 
-- [ ] **7.2 Completar modo `--mode=stress` en `seed.py` y probar resiliencia**
+- [x] **7.2 Completar modo `--mode=stress` en `seed.py` y probar resiliencia**
   - Implementar inserción masiva de `6,000` incidentes + `4,000` evidencias duplicadas distribuidas en distritos reales de Perú en `< 10s`.
   - Implementar flag `--trigger-queue=N` para disparar jobs reales al Worker ARQ.
   - Verificar en navegador fluidez de Leaflet MarkerCluster con 6,000 puntos y tiempo de respuesta `< 300ms` en queries PostGIS con índices `GIST`.

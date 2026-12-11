@@ -380,12 +380,60 @@ async def run_test(reset: bool) -> None:
     print(f"  {get_settings().admin_email:36s} ADMIN     - (contraseña en .env)")
 
 
+async def run_stress(count: int, duplicates: int, reset: bool, trigger_queue: int, allow_live_ai: bool, wait: bool) -> None:
+    from arq import create_pool
+    from arq.connections import RedisSettings
+
+    from app.scripts import seed_stress as stress
+
+    settings = get_settings()
+    if trigger_queue and settings.ai_provider_mode != "mock" and not allow_live_ai:
+        raise SystemExit(
+            "AI_PROVIDER_MODE no es 'mock': --trigger-queue gastaría cuota real de IA. "
+            "Use AI_PROVIDER_MODE=mock (en el worker) o confirme con --allow-live-ai.")
+    await run_test(reset=False)
+    async with SessionLocal() as session:
+        if reset:
+            print(f"[stress] eliminados {await stress.delete_stress(session)} incidentes de estrés previos")
+            await session.commit()
+        existing = await stress.count_stress(session)
+        if existing >= count:
+            print(f"[stress] ya existen {existing} incidentes de estrés; use --reset para regenerarlos")
+        else:
+            if existing:
+                await stress.delete_stress(session)
+                await session.commit()
+            result = await stress.generate(session, count, duplicates)
+            total = result.incidents + result.duplicates
+            print(f"[stress] {result.incidents:,} incidentes + {result.duplicates:,} duplicados "
+                  f"({100 * result.duplicates / total:.0f}% de {total:,} reportes) en {result.seconds:.2f} s")
+        jobs: list[str] = []
+        if trigger_queue:
+            jobs = await stress.prepare_queue_jobs(session, trigger_queue)
+    if jobs:
+        pool = await create_pool(RedisSettings.from_dsn(settings.redis_url))
+        try:
+            for evidence_id in jobs:
+                await pool.enqueue_job("assess_initial", evidence_id, _job_id=f"assess_initial:{evidence_id}")
+        finally:
+            await pool.aclose()
+        print(f"[stress] {len(jobs)} trabajos encolados (modo IA del worker: ver AI_PROVIDER_MODE)")
+        if wait:
+            done, seconds = await stress.wait_for_queue(SessionLocal, len(jobs), timeout_s=180)
+            print(f"[stress] el worker procesó {done}/{len(jobs)} en {seconds:.1f} s ({done / max(seconds, 0.001):.1f} trabajos/s)")
+
+
 async def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--mode", choices=("deploy", "test", "stress"), required=True)
     parser.add_argument("--reset", action="store_true", help="borra incidentes, imágenes y cuentas demo")
     parser.add_argument("--refresh-geo", action="store_true", help="actualiza geometrías de ubigeos in situ")
-    parser.add_argument("--trigger-queue", type=int, default=0, metavar="N")
+    parser.add_argument("--trigger-queue", type=int, default=0, metavar="N",
+                        help="stress: deja N incidentes por evaluar y los encola para el worker")
+    parser.add_argument("--count", type=int, default=6000, help="stress: incidentes a generar")
+    parser.add_argument("--duplicates", type=int, default=4000, help="stress: confirmaciones duplicadas")
+    parser.add_argument("--no-wait", action="store_true", help="stress: no esperar a que el worker termine")
+    parser.add_argument("--allow-live-ai", action="store_true", help="stress: permitir --trigger-queue con IA real")
     args = parser.parse_args()
     try:
         if args.mode == "deploy":
@@ -393,7 +441,8 @@ async def main() -> None:
         elif args.mode == "test":
             await run_test(args.reset)
         else:
-            raise SystemExit("El modo stress se implementa en la Fase 7.")
+            await run_stress(args.count, args.duplicates, args.reset, args.trigger_queue,
+                             args.allow_live_ai, not args.no_wait)
     finally:
         await engine.dispose()
 

@@ -139,7 +139,10 @@ class WorkerSettings:
     on_shutdown = shutdown
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)
     max_tries = MAX_TRIES
-    max_jobs = 4
+    # Con IA real el límite lo pone el token bucket (AI_FREE_RPM); esta concurrencia solo evita que
+    # el sondeo de ARQ (poll_delay) sea el cuello de botella con proveedores rápidos o en modo mock.
+    max_jobs = 16
+    poll_delay = 0.2
     job_timeout = 180
     keep_result = 10
 

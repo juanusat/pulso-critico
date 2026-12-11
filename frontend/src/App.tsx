@@ -11,6 +11,7 @@ const TrackingPage = lazy(() => import('./pages/TrackingPage'))
 const PublicMapPage = lazy(() => import('./pages/PublicMapPage'))
 const LoginPage = lazy(() => import('./pages/LoginPage'))
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
+const AdminPage = lazy(() => import('./pages/AdminPage'))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 
 export default function App() {
@@ -20,6 +21,9 @@ export default function App() {
       <Routes>
         <Route path="panel" element={<RequireAuth><PanelLayout /></RequireAuth>}>
           <Route index element={<DashboardPage />} />
+        </Route>
+        <Route path="admin" element={<RequireAuth roles={['ADMIN']}><PanelLayout /></RequireAuth>}>
+          <Route index element={<AdminPage />} />
         </Route>
         <Route element={<Layout />}>
           <Route index element={<PublicReportPage />} />

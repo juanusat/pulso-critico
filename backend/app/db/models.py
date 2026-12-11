@@ -111,7 +111,10 @@ def _scale_check(col: str, name: str) -> CheckConstraint:
 
 class Ubigeo(Base):
     __tablename__ = "ubigeos"
-    __table_args__ = (Index("idx_ubigeos_geom", "geom", postgresql_using="gist"),)
+    __table_args__ = (
+        Index("idx_ubigeos_geom", "geom", postgresql_using="gist"),
+        Index("ix_ubigeos_code_pattern", "code", postgresql_ops={"code": "varchar_pattern_ops"}),
+    )
 
     code: Mapped[str] = mapped_column(String(6), primary_key=True)
     level: Mapped[UbigeoLevel] = mapped_column(_enum(UbigeoLevel, "ubigeo_level"), index=True)
@@ -187,6 +190,8 @@ class Incident(Base):
         Index("ix_incidents_priority_index_desc", text("priority_index DESC")),
         Index("idx_incidents_geom", "geom", postgresql_using="gist"),
         Index("idx_incidents_geog", text("(geom::geography)"), postgresql_using="gist"),
+        # LIKE '14%' (filtro jurisdiccional) solo usa índice btree con operadores de patrón en collation no-C.
+        Index("ix_incidents_ubigeo_pattern", "ubigeo_code", postgresql_ops={"ubigeo_code": "varchar_pattern_ops"}),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)

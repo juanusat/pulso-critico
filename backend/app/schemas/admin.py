@@ -42,6 +42,7 @@ class UserOut(BaseModel):
     entity_name: str
     role: Role
     ubigeo_scope: str | None
+    ubigeo_scope_name: str | None = None
     is_active: bool
     created_at: datetime
 

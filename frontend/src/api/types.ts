@@ -223,3 +223,51 @@ export interface PoisResponse {
   truncated: boolean
 }
 
+
+export interface AdminSettings {
+  public_map_enabled: boolean
+  public_map_max_radius_km: number
+  dedup_radius_m: number
+  evolution_min_hours: number
+  updated_at: string | null
+}
+
+export interface AdminUser {
+  id: string
+  email: string
+  full_name: string
+  entity_name: string
+  role: Role
+  ubigeo_scope: string | null
+  ubigeo_scope_name: string | null
+  is_active: boolean
+  created_at: string
+}
+
+export interface UbigeoOption {
+  code: string
+  level: ZoneLevel
+  name: string
+  dep_name: string
+  prov_name: string | null
+}
+
+export interface AdminMetrics {
+  incidents_total: number
+  incidents_by_status: Record<string, number>
+  evidences_total: number
+  duplicates_total: number
+  duplicates_pct: number
+  ai_calls_avoided: number
+  ai_completed: number
+  ai_pending: number
+  ai_failed: number
+  queue_pending: number
+  ai_today: {
+    by_provider: Record<string, number>
+    failures: Record<string, number>
+    paid_calls_today: number
+    paid_calls_limit: number
+  }
+}
+

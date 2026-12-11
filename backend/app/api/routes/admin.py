@@ -44,13 +44,20 @@ async def _ensure_ubigeo(session: SessionDep, code: str | None) -> None:
         raise HTTPException(422, f"El UBIGEO {code} no existe.")
 
 
+async def _present(session: SessionDep, users: list[User]) -> list[UserOut]:
+    """Añade el nombre legible de la jurisdicción (departamento, provincia o distrito)."""
+    codes = {u.ubigeo_scope for u in users if u.ubigeo_scope}
+    names = dict((await session.execute(select(Ubigeo.code, Ubigeo.name).where(Ubigeo.code.in_(codes)))).all()) if codes else {}
+    return [UserOut.model_validate(u).model_copy(update={"ubigeo_scope_name": names.get(u.ubigeo_scope or "")}) for u in users]
+
+
 @router.get("/users", response_model=list[UserOut])
-async def list_users(_: AdminUser, session: SessionDep) -> list[User]:
-    return list((await session.scalars(select(User).order_by(User.created_at))).all())
+async def list_users(_: AdminUser, session: SessionDep) -> list[UserOut]:
+    return await _present(session, list((await session.scalars(select(User).order_by(User.created_at))).all()))
 
 
 @router.post("/users", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-async def create_user(body: UserCreate, _: AdminUser, session: SessionDep) -> User:
+async def create_user(body: UserCreate, _: AdminUser, session: SessionDep) -> UserOut:
     await _ensure_ubigeo(session, body.ubigeo_scope)
     user = User(
         email=body.email, password_hash=hash_password(body.password), full_name=body.full_name,
@@ -62,11 +69,11 @@ async def create_user(body: UserCreate, _: AdminUser, session: SessionDep) -> Us
     except IntegrityError as exc:
         await session.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "Ya existe una cuenta con ese correo.") from exc
-    return user
+    return (await _present(session, [user]))[0]
 
 
 @router.patch("/users/{user_id}", response_model=UserOut)
-async def patch_user(user_id: uuid.UUID, body: UserPatch, admin: AdminUser, session: SessionDep) -> User:
+async def patch_user(user_id: uuid.UUID, body: UserPatch, admin: AdminUser, session: SessionDep) -> UserOut:
     user = await session.get(User, user_id)
     if user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Usuario no encontrado.")
@@ -94,7 +101,7 @@ async def patch_user(user_id: uuid.UUID, body: UserPatch, admin: AdminUser, sess
         if data.get(field) is not None:
             setattr(user, field, data[field])
     await session.commit()
-    return user
+    return (await _present(session, [user]))[0]
 
 
 @router.get("/ubigeos", response_model=list[UbigeoOut])

@@ -1,4 +1,4 @@
-import { Link, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet } from 'react-router-dom'
 import { ROLE_LABEL, useAuth } from '../../auth/AuthContext'
 
 export default function PanelLayout() {
@@ -14,7 +14,12 @@ export default function PanelLayout() {
           {user?.entity_name} · {user ? ROLE_LABEL[user.role] : ''}{user?.jurisdiction_name ? ` · ${user.jurisdiction_name}` : ''}
         </span>
         <nav className="ml-auto flex items-center gap-2 text-sm">
-          {user?.role === 'ADMIN' && <Link to="/admin" className="rounded-lg px-2.5 py-1.5 text-slate-200 hover:bg-white/10">Administración</Link>}
+          {user?.role === 'ADMIN' && (
+            <>
+              <NavLink to="/panel" end className={({ isActive }) => `rounded-lg px-2.5 py-1.5 ${isActive ? 'bg-white/15 text-white' : 'text-slate-200 hover:bg-white/10'}`}>Mapa</NavLink>
+              <NavLink to="/admin" className={({ isActive }) => `rounded-lg px-2.5 py-1.5 ${isActive ? 'bg-white/15 text-white' : 'text-slate-200 hover:bg-white/10'}`}>Administración</NavLink>
+            </>
+          )}
           <Link to="/" className="hidden rounded-lg px-2.5 py-1.5 text-slate-200 hover:bg-white/10 sm:block">Sitio público</Link>
           <button type="button" onClick={logout} className="rounded-lg border border-white/30 px-2.5 py-1.5 hover:bg-white/10">Salir</button>
         </nav>

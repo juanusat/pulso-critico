@@ -67,7 +67,7 @@ async def test_crud_de_usuarios_con_jurisdiccion(client: AsyncClient, session: A
     r = await client.post("/api/admin/users", headers=h, json=body)
     assert r.status_code == 201, r.text
     created = r.json()
-    assert created["email"] == "muni.chiclayo@prueba.pe"
+    assert created["email"] == "muni.chiclayo@prueba.pe" and created["ubigeo_scope_name"] == "Chiclayo"
     assert "password" not in created and "password_hash" not in created
 
     assert (await client.post("/api/admin/users", headers=h, json=body)).status_code == 409
@@ -116,3 +116,13 @@ async def test_busqueda_de_ubigeos(client: AsyncClient, session: AsyncSession, t
     r = await client.get("/api/admin/ubigeos", headers=h, params={"q": "%"})
     assert r.json() == []  # el comodín se escapa
 
+
+
+async def test_listado_de_cuentas_incluye_el_nombre_de_la_jurisdiccion(client: AsyncClient, session: AsyncSession, territory):
+    admin = await make_user(session, Role.ADMIN, None)
+    await make_user(session, Role.REGIONAL, "14", email="reg@prueba.pe")
+    await make_user(session, Role.LOCAL, "140105", email="loc@prueba.pe")
+    rows = (await client.get("/api/admin/users", headers=auth(admin))).json()
+    names = {r["email"]: r["ubigeo_scope_name"] for r in rows}
+    assert names["reg@prueba.pe"] == "Lambayeque" and names["loc@prueba.pe"] == "José Leonardo Ortiz"
+    assert names[admin.email] is None
