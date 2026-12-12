@@ -6,6 +6,7 @@ import { MarkerClusterGroup } from 'leaflet.markercluster'
 import { useEffect, useRef } from 'react'
 import type { CriticalPoiItem, IncidentFeature, ZonesGeoJson } from '../../api/types'
 import type { CorridorOverlay } from './IncidentDrawer'
+import type { RouteStop } from '../../lib/dispatchRoute'
 import { type LayerState, POI_STYLE, heatWeight, zoneColor } from '../../lib/layers'
 import { OSM_ATTR, OSM_URL } from '../MiniMapPicker'
 import { type Trend, urgencyColor } from '../../lib/labels'
@@ -25,6 +26,7 @@ interface Props {
   zones: ZonesGeoJson | null
   pois: CriticalPoiItem[]
   corridor?: CorridorOverlay | null
+  routeStops?: RouteStop[]
   onSelect: (id: string) => void
   /** `min_lat,min_lng,max_lat,max_lng` del encuadre actual y su zoom (tras mover/zoom). */
   onViewport: (bbox: string, zoom: number) => void
@@ -49,7 +51,7 @@ function icon(f: IncidentFeature, selected: boolean): L.DivIcon {
 const escapeHtml = (s: string): string =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c)
 
-export default function IncidentMap({ features, boundary, selectedId, focus, layers, zones, pois, corridor, onSelect, onViewport }: Props) {
+export default function IncidentMap({ features, boundary, selectedId, focus, layers, zones, pois, corridor, routeStops, onSelect, onViewport }: Props) {
   const el = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const cluster = useRef<MarkerClusterGroup | null>(null)
@@ -60,6 +62,7 @@ export default function IncidentMap({ features, boundary, selectedId, focus, lay
   const zonesLayer = useRef<L.GeoJSON | null>(null)
   const poisLayer = useRef<L.LayerGroup | null>(null)
   const corridorLayer = useRef<L.LayerGroup | null>(null)
+  const routeLayer = useRef<L.LayerGroup | null>(null)
   const fitted = useRef(false)
   const selectRef = useRef(onSelect)
   selectRef.current = onSelect
@@ -113,6 +116,7 @@ export default function IncidentMap({ features, boundary, selectedId, focus, lay
       zonesLayer.current = null
       poisLayer.current = null
       corridorLayer.current = null
+      routeLayer.current = null
       markers.current.clear()
     }
   }, [])
@@ -269,6 +273,40 @@ export default function IncidentMap({ features, boundary, selectedId, focus, lay
     }
     corridorLayer.current = L.layerGroup(items).addTo(m)
   }, [corridor])
+
+  // Ruta optimizada de atención (Top 5 críticos)
+  useEffect(() => {
+    const m = map.current
+    if (!m) return
+    routeLayer.current?.remove()
+    routeLayer.current = null
+    if (!routeStops || routeStops.length < 2) return
+    const latlngs: [number, number][] = routeStops.map((s) => [s.lat, s.lng])
+    const items: L.Layer[] = [
+      L.polyline(latlngs, { color: '#ffffff', weight: 7, opacity: 0.85, interactive: false }),
+      L.polyline(latlngs, { color: '#4f46e5', weight: 4, opacity: 0.92, dashArray: '10 6', interactive: false }),
+    ]
+    routeStops.forEach((s, idx) => {
+      const stopMarker = L.marker([s.lat, s.lng], {
+        zIndexOffset: 1000,
+        icon: L.divIcon({
+          className: 'pc-route-stop',
+          html: `<div>${idx + 1}</div>`,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14],
+        }),
+      })
+        .bindTooltip(
+          `<strong>Parada #${idx + 1}</strong> · ${escapeHtml(s.place_label)} (${escapeHtml(s.tracking_code)})`,
+          { direction: 'top', offset: [0, -14] },
+        )
+        .on('click', () => selectRef.current(s.id))
+      items.push(stopMarker)
+    })
+    routeLayer.current = L.layerGroup(items).addTo(m)
+    m.invalidateSize()
+    m.fitBounds(L.latLngBounds(latlngs), { padding: [56, 56], maxZoom: 15 })
+  }, [routeStops])
 
   // Selección
   useEffect(() => {

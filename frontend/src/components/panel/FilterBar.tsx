@@ -1,4 +1,4 @@
-import { Download, Search, X } from 'lucide-react'
+import { Download, Route, Search, X } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError, apiBlob } from '../../api/client'
 import type { IncidentFilters } from '../../api/types'
@@ -8,6 +8,8 @@ interface Props {
   filters: IncidentFilters
   onChange: (f: IncidentFilters) => void
   total: number
+  routeActive?: boolean
+  onToggleRoute?: () => void
 }
 
 const field = 'w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30'
@@ -16,7 +18,7 @@ function clean(f: IncidentFilters): IncidentFilters {
   return Object.fromEntries(Object.entries(f).filter(([, v]) => v !== undefined && v !== '')) as IncidentFilters
 }
 
-export default function FilterBar({ filters, onChange, total }: Props) {
+export default function FilterBar({ filters, onChange, total, routeActive, onToggleRoute }: Props) {
   const [exporting, setExporting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const set = <K extends keyof IncidentFilters>(key: K, value: IncidentFilters[K] | '') =>
@@ -79,6 +81,12 @@ export default function FilterBar({ filters, onChange, total }: Props) {
             {label}
           </button>
         ))}
+        {onToggleRoute && (
+          <button type="button" onClick={onToggleRoute} aria-pressed={Boolean(routeActive)}
+            className={`inline-flex items-center gap-1 rounded-full border px-3 py-0.5 text-xs font-semibold transition ${routeActive ? 'border-amber-400 bg-amber-300 text-slate-900' : 'border-indigo-300 bg-indigo-50 text-indigo-800 hover:bg-indigo-100'}`}>
+            <Route className="h-3 w-3" aria-hidden="true" />{routeActive ? 'Ocultar ruta' : 'Ruta top 5'}
+          </button>
+        )}
       </div>
       <div className="flex items-center justify-between gap-2 text-sm">
         <span className="font-medium text-slate-700">{total} {total === 1 ? 'incidente' : 'incidentes'}</span>

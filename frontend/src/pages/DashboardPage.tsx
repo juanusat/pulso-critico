@@ -1,3 +1,4 @@
+import { ExternalLink, Route } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, api } from '../api/client'
 import type {
@@ -15,6 +16,7 @@ import { useDebounced } from '../hooks/useDebounced'
 import { useIncidentStream } from '../hooks/useIncidentStream'
 import { toast } from 'sonner'
 import { beep, describeEvent, isAlert } from '../lib/alerts'
+import { buildDispatchRoute, type DispatchRoute } from '../lib/dispatchRoute'
 import { POI_MIN_ZOOM, defaultZoneLevel, loadLayers, saveLayers, zoneLevelsFor, type LayerState } from '../lib/layers'
 
 const PAGE_SIZE = 40
@@ -38,6 +40,7 @@ export default function DashboardPage() {
   const [boundary, setBoundary] = useState<BoundaryFeature | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [corridor, setCorridor] = useState<CorridorOverlay | null>(null)
+  const [route, setRoute] = useState<DispatchRoute | null>(null)
   const [focus, setFocus] = useState<{ lat: number; lng: number; nonce: number } | null>(null)
   const [tab, setTab] = useState<'mapa' | 'lista'>('mapa')
   const [error, setError] = useState<string | null>(null)
@@ -143,12 +146,27 @@ export default function DashboardPage() {
     if (at) setFocus({ ...at, nonce: Date.now() })
   }
 
+  function toggleDispatchRoute() {
+    if (route) {
+      setRoute(null)
+      return
+    }
+    const built = buildDispatchRoute(items, features, 5)
+    if (!built) {
+      toast.info('Se necesitan al menos 2 incidentes activos para trazar una ruta.')
+      return
+    }
+    setRoute(built)
+    setTab('mapa')
+    toast.success(`Ruta trazada para ${built.stops.length} puntos críticos (~${built.totalKm} km)`)
+  }
+
   const dot = stream === 'live' ? 'bg-green-500' : stream === 'connecting' ? 'bg-amber-400' : 'bg-red-500'
   const dotText = stream === 'live' ? 'En vivo' : stream === 'connecting' ? 'Conectando…' : 'Sin tiempo real'
 
   const listPane = (
     <div className="flex h-full flex-col bg-white">
-      <FilterBar filters={filters} onChange={setFilters} total={total} />
+      <FilterBar filters={filters} onChange={setFilters} total={total} routeActive={Boolean(route)} onToggleRoute={toggleDispatchRoute} />
       <div className="min-h-0 flex-1 overflow-y-auto">
         {error && <p role="alert" className="m-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
         <IncidentList items={items} selectedId={selectedId} flashing={flashing} loading={loading}
@@ -180,19 +198,70 @@ export default function DashboardPage() {
       <section className={`relative min-h-0 flex-1 lg:block ${tab === 'mapa' ? '' : 'hidden'}`} aria-label="Mapa">
         <IncidentMap features={features} boundary={boundary} selectedId={selectedId} focus={focus}
           onSelect={(id) => { const f = features.find((x) => x.properties.id === id); select(id, f ? { lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] } : undefined) }}
-          layers={layers} zones={zones} pois={pois} corridor={corridor}
+          layers={layers} zones={zones} pois={pois} corridor={corridor} routeStops={route?.stops}
           onViewport={(b, z) => { setBbox(b); setZoom(z) }} />
         <LayerControl layers={layers} levels={[...levels]} zoneLevel={zoneLevel} zoom={zoom}
           peak={zones?.max_damage_index ?? 0} onChange={changeLayers} />
 
-        <div className="pointer-events-none absolute left-14 top-3 z-[900] flex flex-col gap-2">
-          <div className="pointer-events-auto flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 text-xs font-medium shadow ring-1 ring-slate-200">
-            <span className={`h-2.5 w-2.5 rounded-full ${dot}`} aria-hidden="true" />
-            <span role="status">{dotText}</span>
-            <button type="button" aria-pressed={sound} aria-label="Alertas sonoras" title="Alertas sonoras"
-              onClick={() => { const next = !sound; setSound(next); localStorage.setItem(SOUND_KEY, next ? 'on' : 'off'); if (next) beep() }}
-              className="ml-1 rounded px-1 text-base leading-none">{sound ? '🔔' : '🔕'}</button>
+        <div className="pointer-events-none absolute left-14 top-3 z-[900] flex max-w-[calc(100%-5rem)] flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="pointer-events-auto flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 text-xs font-medium shadow ring-1 ring-slate-200">
+              <span className={`h-2.5 w-2.5 rounded-full ${dot}`} aria-hidden="true" />
+              <span role="status">{dotText}</span>
+              <button type="button" aria-pressed={sound} aria-label="Alertas sonoras" title="Alertas sonoras"
+                onClick={() => { const next = !sound; setSound(next); localStorage.setItem(SOUND_KEY, next ? 'on' : 'off'); if (next) beep() }}
+                className="ml-1 rounded px-1 text-base leading-none">{sound ? '🔔' : '🔕'}</button>
+            </div>
+            <button
+              type="button"
+              onClick={toggleDispatchRoute}
+              aria-pressed={Boolean(route)}
+              className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold shadow ring-1 transition ${
+                route
+                  ? 'bg-amber-300 text-slate-900 ring-amber-400 hover:bg-amber-200'
+                  : 'bg-white/95 text-indigo-800 ring-indigo-200 hover:bg-indigo-50'
+              }`}
+            >
+              <Route className="h-3.5 w-3.5" aria-hidden="true" />
+              {route ? `Ocultar ruta (${route.totalKm} km)` : 'Ruta top 5 críticos'}
+            </button>
+            {route && (
+              <a
+                href={route.googleMapsUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow hover:bg-indigo-700"
+              >
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                Google Maps
+              </a>
+            )}
           </div>
+          {route && (
+            <div className="pointer-events-auto w-72 max-w-full rounded-2xl bg-white/95 p-2.5 text-xs shadow-lg ring-1 ring-indigo-200">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <span className="font-bold text-indigo-900">Itinerario sugerido (~{route.totalKm} km)</span>
+                <span className="text-[11px] text-slate-500">{route.stops.length} paradas</span>
+              </div>
+              <ol className="space-y-1">
+                {route.stops.map((s, idx) => (
+                  <li key={s.id}>
+                    <button
+                      type="button"
+                      onClick={() => select(s.id, { lat: s.lat, lng: s.lng })}
+                      className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left transition hover:bg-indigo-50"
+                    >
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-[11px] font-bold text-white">
+                        {idx + 1}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate font-medium text-slate-800">{s.place_label}</span>
+                      <span className="shrink-0 font-mono text-[11px] text-slate-500">{s.priority_index.toFixed(0)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
           {truncated && (
             <p className="pointer-events-auto max-w-xs rounded-lg bg-amber-100 px-3 py-1.5 text-xs text-amber-900 shadow">
               Se muestran los 10 000 incidentes de mayor prioridad. Acerca el mapa o aplica filtros para ver el resto.

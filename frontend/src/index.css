@@ -36,6 +36,12 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
   display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 9999px;
   color: #fff; font-weight: 700; border: 3px solid rgb(255 255 255 / .85); box-shadow: 0 2px 8px rgb(0 0 0 / .4);
 }
+.pc-route-stop { background: transparent; border: 0; }
+.pc-route-stop div {
+  display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 9999px;
+  background: #4f46e5; color: #fff; font-weight: 800; font-size: 12px;
+  border: 2.5px solid #fff; box-shadow: 0 2px 8px rgb(79 70 229 / .55);
+}
 @keyframes pc-flash { 0% { background-color: rgb(250 204 21 / .6); } 100% { background-color: transparent; } }
 .pc-flash { animation: pc-flash 6s ease-out; }
 
