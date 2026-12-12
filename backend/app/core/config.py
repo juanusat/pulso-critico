@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     redis_url: str = "redis://redis:6379/0"
 
     aws_region: str = "us-east-2"
-    s3_bucket: str = "infratriage-media-prod"
+    s3_bucket: str = "pulso-critico-media-prod"
     aws_access_key_id: str = ""
     aws_secret_access_key: str = ""
 

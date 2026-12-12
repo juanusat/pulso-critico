@@ -32,7 +32,7 @@ Producción: `docker compose --profile prod up -d --build` (Nginx en `0.0.0.0:41
 - OpenRouter (`google/gemini-2.5-flash-lite`): respaldo de IA con tope diario.
 - OpenStreetMap: tiles del mapa y puntos de infraestructura crítica.
 - HDX / UN OCHA COD-AB Perú (INEI/IGN): límites UBIGEO.
-- Amazon S3 (`infratriage-media-prod`, `us-east-2`): almacenamiento de imágenes. El bucket necesita lectura pública de objetos (`s3:GetObject`), porque Nginx y el proxy de Vite sirven `/media/*` (solo GET/HEAD) desde él.
+- Amazon S3 (`pulso-critico-media-prod`, `us-east-2`): almacenamiento de imágenes. El bucket necesita lectura pública de objetos (`s3:GetObject`), porque Nginx y el proxy de Vite sirven `/media/*` (solo GET/HEAD) desde él.
 - Cloudflare (WAF y caché en borde, opcional en producción).
 
 Especificación en `specs/pulso-critico/`.

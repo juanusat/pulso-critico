@@ -10,12 +10,12 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 4130,
     strictPort: true,
-    allowedHosts: ['puntocritico.quartzary.com', 'localhost'],
+    allowedHosts: ['pulsocritico.quartzary.com', 'localhost'],
     proxy: {
       '/api': { target: 'http://127.0.0.1:4131', changeOrigin: true },
       // Medios en Amazon S3 (lectura pública de objetos).
       '/media': {
-        target: 'https://infratriage-media-prod.s3.us-east-2.amazonaws.com',
+        target: 'https://pulso-critico-media-prod.s3.us-east-2.amazonaws.com',
         changeOrigin: true,
         rewrite: (p) => p.replace(/^\/media/, ''),
       },
