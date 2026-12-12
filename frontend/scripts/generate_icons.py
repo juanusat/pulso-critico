@@ -1,6 +1,6 @@
 """Genera los recursos de la PWA (iconos, favicon) a partir del logo maestro.
 
-    ../backend/.venv/bin/python scripts/generate_icons.py /ruta/pulso-critico-logo.jpg
+    ../backend/.venv/bin/python scripts/generate_icons.py [scripts/logo-master.jpg]
 """
 import sys
 from pathlib import Path
@@ -51,7 +51,8 @@ def main(source: str) -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    default = Path(__file__).resolve().parent / "logo-master.jpg"
+    if len(sys.argv) > 2:
         raise SystemExit(__doc__)
-    main(sys.argv[1])
+    main(sys.argv[1] if len(sys.argv) == 2 else str(default))
 
