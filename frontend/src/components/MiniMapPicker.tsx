@@ -71,6 +71,6 @@ export default function MiniMapPicker({ value, accuracy, onChange }: Props) {
     }
   }, [value, accuracy])
 
-  return <div ref={el} className="h-64 w-full overflow-hidden rounded-xl border border-slate-300" role="application" aria-label="Mapa para ajustar la ubicación del daño" />
+  return <div ref={el} className="h-72 w-full overflow-hidden rounded-2xl border border-slate-200 lg:h-96" role="application" aria-label="Mapa para ajustar la ubicación del daño" />
 }
 

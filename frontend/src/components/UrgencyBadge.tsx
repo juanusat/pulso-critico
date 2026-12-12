@@ -14,12 +14,12 @@ export function UrgencyScale({ score }: { score: number | null }) {
   return (
     <div>
       <div className="flex items-baseline gap-2">
-        <span className="text-3xl font-bold tabular-nums" style={{ color }}>
+        <span className="font-display text-3xl font-extrabold tabular-nums" style={{ color }}>
           {score === null ? '—' : score.toFixed(1)}
         </span>
-        <span className="text-sm text-slate-500">/ 5.0 · {urgencyWord(score)}</span>
+        <span className="text-sm text-slate-600">/ 5.0 · {urgencyWord(score)}</span>
       </div>
-      <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-200" role="img" aria-label={`Urgencia ${score ?? 'sin evaluar'} de 5`}>
+      <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-200" role="img" aria-label={`Urgencia ${score ?? 'sin evaluar'} de 5`}>
         <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: color }} />
       </div>
     </div>

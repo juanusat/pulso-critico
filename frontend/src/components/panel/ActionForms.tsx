@@ -4,7 +4,7 @@ import { type IncidentStatus, STATUS_LABEL } from '../../lib/labels'
 import { NEXT_STATUS } from '../../lib/transitions'
 import { compressImage } from '../../offline/compress'
 
-const input = 'w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm'
+const input = 'w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30'
 
 export function StatusForm({ incidentId, status, onDone }: { incidentId: string; status: IncidentStatus; onDone: () => void }) {
   const next = NEXT_STATUS[status]
@@ -39,12 +39,12 @@ export function StatusForm({ incidentId, status, onDone }: { incidentId: string;
           <option value="">Cambiar estado a…</option>
           {next.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
         </select>
-        <button type="submit" disabled={!target || busy} className="shrink-0 rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-40">
+        <button type="submit" disabled={!target || busy} className="shrink-0 rounded-xl bg-teal-600 px-4 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-teal-700 disabled:opacity-40">
           {busy ? '…' : 'Aplicar'}
         </button>
       </div>
       <input value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} placeholder="Comentario (opcional, queda en la auditoría)" aria-label="Comentario" className={input} />
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
     </form>
   )
 }
@@ -115,15 +115,15 @@ export function OfficialEvidenceForm({ incidentId, status, onDone }: { incidentI
           {next.map((s) => <option key={s} value={s}>→ {STATUS_LABEL[s]}</option>)}
         </select>
       </div>
-      <button type="button" onClick={() => file.current?.click()} className="w-full rounded-lg border border-dashed border-slate-400 px-3 py-2 text-sm font-medium text-slate-700">
+      <button type="button" onClick={() => file.current?.click()} className="w-full rounded-xl border border-dashed border-teal-400 bg-teal-50/50 px-3 py-2 text-sm font-medium text-teal-800 hover:bg-teal-50">
         {photo ? 'Cambiar fotografía' : 'Adjuntar fotografía oficial'}
       </button>
       <input ref={file} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1}
         onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = '' }} />
-      {preview && <img src={preview} alt="Vista previa de la evidencia oficial" className="max-h-40 w-full rounded-lg object-cover" />}
+      {preview && <img src={preview} alt="Vista previa de la evidencia oficial" className="max-h-40 w-full rounded-xl object-cover" />}
       <input value={notes} maxLength={300} onChange={(e) => setNotes(e.target.value)} placeholder="Observaciones técnicas (opcional)" aria-label="Observaciones" className={input} />
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      <button type="submit" disabled={!photo || busy} className="w-full rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40">
+      {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+      <button type="submit" disabled={!photo || busy} className="w-full rounded-xl bg-emerald-600 px-3 py-2 shadow-sm hover:bg-emerald-700 text-sm font-semibold text-white disabled:opacity-40">
         {busy ? 'Subiendo…' : 'Registrar evidencia oficial'}
       </button>
     </form>

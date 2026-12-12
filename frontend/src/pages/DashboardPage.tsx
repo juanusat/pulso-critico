@@ -4,6 +4,8 @@ import type {
   CriticalPoiItem, IncidentFilters, IncidentGeoJson, IncidentPage, IncidentStreamEvent, IncidentSummary, PoisResponse, ZonesGeoJson,
 } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
+import KpiCards, { UrgencyLegend } from '../components/panel/KpiCards'
+import RoleBanner from '../components/panel/RoleBanner'
 import IncidentDrawer from '../components/panel/IncidentDrawer'
 import IncidentList from '../components/panel/IncidentList'
 import IncidentMap, { type BoundaryFeature } from '../components/panel/IncidentMap'
@@ -11,7 +13,8 @@ import FilterBar from '../components/panel/FilterBar'
 import LayerControl from '../components/panel/LayerControl'
 import { useDebounced } from '../hooks/useDebounced'
 import { useIncidentStream } from '../hooks/useIncidentStream'
-import { type Toast, beep, describeEvent, isAlert } from '../lib/alerts'
+import { toast } from 'sonner'
+import { beep, describeEvent, isAlert } from '../lib/alerts'
 import { POI_MIN_ZOOM, defaultZoneLevel, loadLayers, saveLayers, zoneLevelsFor, type LayerState } from '../lib/layers'
 
 const PAGE_SIZE = 40
@@ -39,10 +42,9 @@ export default function DashboardPage() {
   const [error, setError] = useState<string | null>(null)
   const [refresh, setRefresh] = useState(0)
   const [drawerVersion, setDrawerVersion] = useState(0)
-  const [toasts, setToasts] = useState<Toast[]>([])
+  const [liveText, setLiveText] = useState('')
   const [flashing, setFlashing] = useState<Set<string>>(new Set())
   const [sound, setSound] = useState(() => localStorage.getItem(SOUND_KEY) !== 'off')
-  const toastId = useRef(0)
   const selectedRef = useRef<string | null>(null)
   selectedRef.current = selectedId
   const refreshTimer = useRef<number | undefined>(undefined)
@@ -125,9 +127,11 @@ export default function DashboardPage() {
     setFlashing((prev) => new Set(prev).add(e.id))
     window.setTimeout(() => setFlashing((prev) => { const n = new Set(prev); n.delete(e.id); return n }), 6000)
     if (isAlert(e) || e.kind === 'status') {
-      const id = ++toastId.current
-      setToasts((prev) => [...prev.slice(-3), { id, tone: isAlert(e) ? 'alert' : 'info', text: describeEvent(e), incidentId: e.id }])
-      window.setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 9000)
+      const text = describeEvent(e)
+      const opts = { id: `inc-${e.id}`, duration: 9000, action: { label: 'Ver', onClick: () => setSelectedId(e.id) } }
+      if (isAlert(e)) toast.error(text, opts)
+      else toast.info(text, opts)
+      setLiveText(text)
     }
     if (isAlert(e) && localStorage.getItem(SOUND_KEY) !== 'off') beep()
   }, [])
@@ -154,11 +158,15 @@ export default function DashboardPage() {
   )
 
   return (
-    <div className="flex h-full flex-col lg:flex-row">
+    <div className="flex h-full flex-col">
+      {user && <RoleBanner user={user} />}
+      <KpiCards refresh={refresh} />
+      <p className="sr-only" role="alert" aria-live="assertive">{liveText}</p>
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
       <div className="flex border-b border-slate-200 bg-white lg:hidden" role="tablist">
         {(['mapa', 'lista'] as const).map((t) => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-            className={`flex-1 py-2.5 text-sm font-semibold ${tab === t ? 'border-b-2 border-sky-600 text-sky-700' : 'text-slate-500'}`}>
+            className={`flex-1 py-2.5 text-sm font-semibold ${tab === t ? 'border-b-2 border-teal-600 text-teal-700' : 'text-slate-500'}`}>
             {t === 'mapa' ? 'Mapa' : `Lista (${total})`}
           </button>
         ))}
@@ -191,20 +199,15 @@ export default function DashboardPage() {
           )}
         </div>
 
-        <div className="pointer-events-none absolute bottom-6 left-3 z-[900] flex max-w-[calc(100%-1.5rem)] flex-col gap-2 sm:max-w-sm" aria-live="assertive">
-          {toasts.map((t) => (
-            <button key={t.id} type="button" onClick={() => select(t.incidentId)}
-              className={`pointer-events-auto rounded-xl px-3 py-2 text-left text-sm font-medium text-white shadow-lg ${t.tone === 'alert' ? 'bg-red-600' : 'bg-slate-800'}`}>
-              {t.text}
-            </button>
-          ))}
+        <div className="pointer-events-none absolute bottom-3 left-3 z-[900] max-w-[calc(100%-1.5rem)]">
+          <UrgencyLegend />
         </div>
-
         {selectedId && (
           <IncidentDrawer incidentId={selectedId} version={drawerVersion} onClose={() => setSelectedId(null)}
             onChanged={() => setRefresh((n) => n + 1)} />
         )}
       </section>
+      </div>
     </div>
   )
 }

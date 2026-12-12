@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ApiError, api } from '../../api/client'
 import type { EvidenceOut, IncidentDetail } from '../../api/types'
-import { classifyEvidence, comparable, defaultPair, TONE_CLASS } from '../../lib/evidence'
+import { Camera, Gauge, Sparkles, Users, X, Zap } from 'lucide-react'
+import { classifyEvidence, comparable, defaultPair, evidenceBadge, TONE_CLASS } from '../../lib/evidence'
 import { STATUS_LABEL, formatDate, infraLabel } from '../../lib/labels'
 import { StatusStepper } from '../StatusStepper'
 import { TrendBadge, UrgencyScale } from '../UrgencyBadge'
 import { OfficialEvidenceForm, StatusForm } from './ActionForms'
 import CompareSlider from './CompareSlider'
+import UrgencyChart from './UrgencyChart'
 
 const SEMAPHORE: Record<string, { label: string; cls: string }> = {
-  TRANSITABLE: { label: 'Transitable', cls: 'bg-green-600' },
+  TRANSITABLE: { label: 'Transitable', cls: 'bg-emerald-500' },
   RESTRINGIDO: { label: 'Uso restringido', cls: 'bg-amber-500' },
-  CIERRE_TOTAL: { label: 'Cierre total', cls: 'bg-red-600' },
+  CIERRE_TOTAL: { label: 'Cierre total', cls: 'bg-rose-600' },
 }
 
 const CATEGORY_LABEL: Record<string, string> = {
@@ -27,10 +29,18 @@ interface Props {
   onChanged: () => void
 }
 
+function Metric({ tone, Icon, label, children }: { tone: string; Icon: typeof Gauge; label: string; children: React.ReactNode }) {
+  return (
+    <div className={`rounded-2xl p-3 ${tone}`}>
+      <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-slate-600"><Icon className="h-3.5 w-3.5" aria-hidden="true" />{label}</p>
+      {children}
+    </div>
+  )
+}
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-2 border-t border-slate-100 pt-4">
-      <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500">{title}</h3>
+      <h3 className="text-sm font-bold text-slate-700">{title}</h3>
       {children}
     </section>
   )
@@ -71,27 +81,33 @@ export default function IncidentDrawer({ incidentId, version, onClose, onChanged
 
   return (
     <aside className="absolute inset-y-0 right-0 z-[1000] flex w-full flex-col bg-white shadow-2xl sm:w-[460px]" aria-label="Detalle del incidente">
-      <header className="flex items-start gap-3 border-b border-slate-200 p-4">
+      <header className="flex items-start gap-3 border-b border-teal-100 bg-gradient-to-br from-teal-50 via-sky-50 to-white p-4">
         <div className="min-w-0 flex-1">
-          <p className="font-mono text-xs text-slate-500">{detail?.tracking_code ?? '…'}</p>
-          <h2 className="text-lg font-semibold leading-snug">{detail?.place_label ?? (error ? 'No disponible' : 'Cargando…')}</h2>
-          {detail && <p className="text-sm text-slate-500">{infraLabel(detail.infrastructure_type)} · UBIGEO {detail.ubigeo_code}{detail.ubigeo_name ? ` · ${detail.ubigeo_name}` : ''}</p>}
+          <p className="font-mono text-xs text-teal-700">{detail?.tracking_code ?? '…'}</p>
+          <h2 className="font-display text-lg font-bold leading-snug text-slate-900">{detail?.place_label ?? (error ? 'No disponible' : 'Cargando…')}</h2>
+          {detail && <p className="text-sm text-slate-600">{infraLabel(detail.infrastructure_type)} · UBIGEO {detail.ubigeo_code}{detail.ubigeo_name ? ` · ${detail.ubigeo_name}` : ''}</p>}
         </div>
-        <button type="button" onClick={onClose} aria-label="Cerrar detalle" className="rounded-lg p-2 text-xl leading-none text-slate-500 hover:bg-slate-100">×</button>
+        <button type="button" onClick={onClose} aria-label="Cerrar detalle" className="rounded-full p-2 text-slate-500 hover:bg-white/80"><X className="h-5 w-5" aria-hidden="true" /></button>
       </header>
-
       <div className="flex-1 space-y-4 overflow-y-auto p-4 pb-10">
-        {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+        {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
         {detail && (
           <>
             <StatusStepper status={detail.status} />
-            <div className="grid grid-cols-2 gap-4">
-              <UrgencyScale score={detail.current_urgency} />
-              <div className="space-y-1.5 text-sm">
-                <TrendBadge trend={detail.trend} />
-                <p className="text-slate-600">Prioridad <strong className="tabular-nums">{detail.priority_index.toFixed(1)}</strong></p>
-                <p className="text-slate-600">{detail.confirmations_count} {detail.confirmations_count === 1 ? 'reporte' : 'reportes'}</p>
-              </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Metric tone="bg-rose-50" Icon={Gauge} label="Urgencia"><UrgencyScale score={detail.current_urgency} /></Metric>
+              <Metric tone="bg-amber-50" Icon={Zap} label="Prioridad">
+                <p className="text-3xl font-bold tabular-nums text-amber-700">{detail.priority_index.toFixed(1)}</p>
+                <div className="mt-1"><TrendBadge trend={detail.trend} /></div>
+              </Metric>
+              <Metric tone="bg-sky-50" Icon={Users} label="Reportes ciudadanos">
+                <p className="text-3xl font-bold tabular-nums text-sky-700">{detail.confirmations_count}</p>
+                <p className="text-xs text-slate-500">{detail.confirmations_count === 1 ? 'confirmación' : 'confirmaciones'}</p>
+              </Metric>
+              <Metric tone="bg-teal-50" Icon={Camera} label="Capturas">
+                <p className="text-3xl font-bold tabular-nums text-teal-700">{detail.evidences.length}</p>
+                <p className="text-xs text-slate-500">{detail.evidences.filter((e) => e.is_duplicate).length} duplicadas sin IA</p>
+              </Metric>
             </div>
             {detail.semaphore && SEMAPHORE[detail.semaphore] && (
               <p className="flex items-center gap-2 text-sm">
@@ -100,10 +116,11 @@ export default function IncidentDrawer({ incidentId, version, onClose, onChanged
               </p>
             )}
 
-            <Section title="Diagnóstico técnico (IA)">
+            <section className="space-y-2 rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50 to-sky-50 p-4">
+              <h3 className="flex items-center gap-1.5 text-sm font-bold text-violet-800"><Sparkles className="h-4 w-4" aria-hidden="true" />Diagnóstico técnico (IA)</h3>
               {detail.ai_summary ? <p className="text-sm">{detail.ai_summary}</p> : <p className="text-sm text-slate-500">Evaluación en curso.</p>}
               {detail.recommended_action && (
-                <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900"><strong>Acción recomendada:</strong> {detail.recommended_action}</p>
+                <p className="rounded-xl bg-amber-100/80 p-3 text-sm text-amber-900"><strong>Acción recomendada:</strong> {detail.recommended_action}</p>
               )}
               {detail.ai_details?.resources && detail.ai_details.resources.length > 0 && (
                 <p className="text-sm"><strong>Recursos estimados:</strong> {detail.ai_details.resources.join(', ')}</p>
@@ -112,7 +129,8 @@ export default function IncidentDrawer({ incidentId, version, onClose, onChanged
                 <p className="text-sm"><strong>Riesgos secundarios:</strong> {detail.ai_details.secondary_risks.join(', ')}</p>
               )}
               {detail.ai_details?.model && <p className="text-xs text-slate-400">Modelo: {detail.ai_details.model}{detail.ai_details.confidence !== undefined ? ` · confianza ${Math.round(detail.ai_details.confidence * 100)}%` : ''}</p>}
-            </Section>
+              <UrgencyChart evidences={detail.evidences} />
+            </section>
 
             <Section title="Servicios críticos cercanos (500 m)">
               {detail.nearby_pois.length === 0 ? <p className="text-sm text-slate-500">Ninguno registrado en el radio.</p> : (
@@ -132,20 +150,21 @@ export default function IncidentDrawer({ incidentId, version, onClose, onChanged
             </Section>
 
             <Section title={`Línea de tiempo (${detail.evidences.length} capturas)`}>
-              <ol className="space-y-3">
+              <ol className="space-y-2">
                 {detail.evidences.map((e) => {
                   const kind = classifyEvidence(e)
+                  const badge = evidenceBadge(e)
                   return (
-                    <li key={e.id} className="flex gap-3">
+                    <li key={e.id} className={`flex gap-3 rounded-2xl border p-2.5 ${badge.card}`}>
                       <a href={e.media_url} target="_blank" rel="noreferrer" className="shrink-0">
-                        <img src={e.media_url} alt={`Captura de ${formatDate(e.captured_at)}`} loading="lazy" className="h-16 w-20 rounded-lg object-cover ring-1 ring-slate-200" />
+                        <img src={e.media_url} alt={`Captura de ${formatDate(e.captured_at)}`} loading="lazy" className="h-16 w-20 rounded-xl object-cover ring-1 ring-slate-200" />
                       </a>
                       <div className="min-w-0 text-sm">
                         <p className="flex flex-wrap items-center gap-1.5">
-                          <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${TONE_CLASS[kind.tone]}`}>{kind.label}</span>
+                          <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${TONE_CLASS[kind.tone]}`}>{badge.label}</span>
                           <span className="text-xs text-slate-500">{formatDate(e.captured_at)}</span>
                         </p>
-                        <p className="text-slate-700">{kind.detail}</p>
+                        <p className="text-slate-700">{kind.label}: {kind.detail}</p>
                         {e.ai_notes && e.ai_status === 'COMPLETED' && <p className="text-xs text-slate-500">{e.ai_notes}</p>}
                         {e.reporter_note && <p className="text-xs italic text-slate-500">“{e.reporter_note}”</p>}
                         {e.uploaded_by_name && <p className="text-xs text-slate-400">Por {e.uploaded_by_name}</p>}
@@ -155,10 +174,9 @@ export default function IncidentDrawer({ incidentId, version, onClose, onChanged
                 })}
               </ol>
             </Section>
-
             <Section title="Gestión del incidente">
               <StatusForm incidentId={detail.id} status={detail.status} onDone={done} />
-              <details className="rounded-lg border border-slate-200 p-3" open={detail.status === 'EN_REPARACION'}>
+              <details className="rounded-2xl border border-slate-200 p-3" open={detail.status === 'EN_REPARACION'}>
                 <summary className="cursor-pointer text-sm font-semibold">Adjuntar evidencia oficial / cerrar con foto</summary>
                 <div className="mt-3"><OfficialEvidenceForm incidentId={detail.id} status={detail.status} onDone={done} /></div>
               </details>

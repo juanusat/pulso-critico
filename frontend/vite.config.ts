@@ -43,8 +43,8 @@ export default defineConfig({
         scope: '/',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#0f172a',
-        theme_color: '#0f172a',
+        background_color: '#f8fafc',
+        theme_color: '#0d9488',
         categories: ['utilities', 'productivity'],
         icons: [
           { src: '/icons/pwa-192.png', sizes: '192x192', type: 'image/png' },
@@ -71,6 +71,12 @@ export default defineConfig({
               expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 14 },
               cacheableResponse: { statuses: [0, 200] },
             },
+          },
+          {
+            // Tipografías de Google Fonts: se guardan para que la app se vea igual sin conexión.
+            urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/,
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'fonts', expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 }, cacheableResponse: { statuses: [0, 200] } },
           },
           {
             urlPattern: ({ url }) => url.pathname === '/api/public/config',

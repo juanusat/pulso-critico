@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ApiError } from '../api/client'
+import { KeyRound } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
+import { fieldClass, primaryButton } from '../lib/theme'
 
 export default function LoginPage() {
   const { user, login } = useAuth()
@@ -30,26 +32,30 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="mx-auto max-w-sm py-8">
-      <h1 className="text-2xl font-bold tracking-tight">Acceso para entidades</h1>
-      <p className="mt-1 text-sm text-slate-600">COER, gobiernos regionales y municipalidades. Cada cuenta ve solo los incidentes de su jurisdicción.</p>
-      <form onSubmit={submit} className="mt-5 space-y-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">Correo institucional</span>
-          <input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2" />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">Contraseña</span>
-          <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2" />
-        </label>
-        {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
-        <button type="submit" disabled={busy} className="w-full rounded-xl bg-slate-900 px-4 py-3 font-semibold text-white disabled:opacity-50">
-          {busy ? 'Ingresando…' : 'Ingresar'}
-        </button>
-      </form>
+    <div className="mx-auto max-w-md py-6">
+      <div className="overflow-hidden rounded-3xl bg-white shadow-lg ring-1 ring-slate-200/70">
+        <div className="bg-gradient-to-br from-teal-600 to-sky-600 px-6 py-6 text-white">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/20 ring-1 ring-white/30">
+            <KeyRound className="h-6 w-6" aria-hidden="true" />
+          </span>
+          <h1 className="mt-3 text-2xl font-bold tracking-tight">Acceso para entidades</h1>
+          <p className="mt-1 text-sm text-white/90">COER, gobiernos regionales y municipalidades. Cada cuenta ve solo los incidentes de su jurisdicción.</p>
+        </div>
+        <form onSubmit={submit} className="space-y-4 p-6">
+          <label className="block text-sm">
+            <span className="mb-1 block font-medium text-slate-700">Correo institucional</span>
+            <input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className={fieldClass} />
+          </label>
+          <label className="block text-sm">
+            <span className="mb-1 block font-medium text-slate-700">Contraseña</span>
+            <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={fieldClass} />
+          </label>
+          {error && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
+          <button type="submit" disabled={busy} className={`${primaryButton} w-full py-3`}>
+            {busy ? 'Ingresando…' : 'Ingresar'}
+          </button>
+        </form>
+      </div>
     </div>
   )
 }
-

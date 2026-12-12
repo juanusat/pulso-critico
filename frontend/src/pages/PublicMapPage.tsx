@@ -6,10 +6,14 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError, api } from '../api/client'
 import type { PublicMap, PublicMapFeature } from '../api/types'
+import { Crosshair, LoaderCircle, Map as MapIcon, MapPinOff } from 'lucide-react'
+import { toast } from 'sonner'
+import PublicHero from '../components/PublicHero'
 import { OSM_ATTR, OSM_URL, type LatLng } from '../components/MiniMapPicker'
 import { TrendBadge } from '../components/UrgencyBadge'
 import { useGeolocation } from '../hooks/useGeolocation'
 import { usePublicConfig } from '../hooks/usePublicConfig'
+import { card, primaryButton, secondaryButton } from '../lib/theme'
 import { STATUS_LABEL, formatDate, infraLabel, urgencyColor, urgencyWord } from '../lib/labels'
 
 function pin(score: number | null): L.DivIcon {
@@ -102,42 +106,48 @@ export default function PublicMapPage() {
     )
   }, [data])
 
-  if (loading && !config) return <p className="text-sm text-slate-500" role="status">Cargando…</p>
-
+  useEffect(() => {
+    if ((geo.state === 'denied' || geo.state === 'unavailable') && !center) {
+      toast.warning('No pudimos obtener tu ubicación. Toca el mapa en el lugar que quieres consultar.', { id: 'gps' })
+    }
+  }, [geo.state, center])
+  useEffect(() => { if (error) toast.error(error, { id: 'map-error' }) }, [error])
+  if (loading && !config) {
+    return <p className="rounded-2xl bg-white px-4 py-6 text-center text-sm text-slate-600" role="status">Cargando…</p>
+  }
   if (!enabled) {
     return (
-      <div className="mx-auto max-w-xl rounded-2xl bg-white p-6 text-center shadow-sm ring-1 ring-slate-200">
-        <h1 className="text-xl font-bold">El mapa público no está disponible</h1>
-        <p className="mt-2 text-sm text-slate-600">
-          Por ahora la autoridad mantiene desactivada esta vista. Puedes seguir reportando daños y consultando tu código de seguimiento.
-        </p>
-        <Link to="/" className="mt-4 inline-block rounded-xl bg-red-600 px-5 py-3 font-semibold text-white">Reportar un daño</Link>
+      <div className="space-y-5">
+        <PublicHero badge="Mapa público" BadgeIcon={MapIcon} title="Mapa de daños reportados" subtitle="Consulta los daños de infraestructura reportados en tu zona." />
+        <div className={`${card} mx-auto max-w-xl p-6 text-center`}>
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-600">
+            <MapPinOff className="h-6 w-6" aria-hidden="true" />
+          </span>
+          <h2 className="mt-3 text-xl font-bold">El mapa público no está disponible</h2>
+          <p className="mt-2 text-sm text-slate-600">
+            Por ahora la autoridad mantiene desactivada esta vista. Puedes seguir reportando daños y consultando tu código de seguimiento.
+          </p>
+          <Link to="/" className={`${primaryButton} mt-4 min-h-11 px-5`}>Reportar un daño</Link>
+        </div>
       </div>
     )
   }
-
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Daños reportados cerca de ti</h1>
-          <p className="text-sm text-slate-600">
-            Radio máximo de consulta: {config?.public_map_max_radius_km} km. Toca el mapa para consultar otro punto.
-          </p>
-        </div>
-        <button type="button" onClick={geo.locate} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium">
-          {geo.state === 'locating' ? 'Ubicando…' : 'Usar mi ubicación'}
+    <div className="space-y-5">
+      <PublicHero
+        badge="Mapa público"
+        BadgeIcon={MapIcon}
+        title="Daños reportados cerca de ti"
+        subtitle={`Radio máximo de consulta: ${config?.public_map_max_radius_km} km. Toca el mapa para consultar otro punto.`}
+      />
+      <div className="flex justify-end">
+        <button type="button" onClick={geo.locate} disabled={geo.state === 'locating'} className={`${secondaryButton} min-h-11`}>
+          {geo.state === 'locating'
+            ? <><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> Ubicando…</>
+            : <><Crosshair className="h-4 w-4" aria-hidden="true" /> Usar mi ubicación</>}
         </button>
       </div>
-
-      {(geo.state === 'denied' || geo.state === 'unavailable') && !center && (
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          No pudimos obtener tu ubicación. Toca el mapa en el lugar que quieres consultar.
-        </p>
-      )}
-      {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
-
-      <div ref={el} className="h-[55dvh] min-h-72 w-full overflow-hidden rounded-2xl border border-slate-300" role="application" aria-label="Mapa de incidentes cercanos" />
+      <div ref={el} className="h-[55dvh] min-h-72 w-full overflow-hidden rounded-3xl border border-slate-200 shadow-sm" role="application" aria-label="Mapa de incidentes cercanos" />
 
       {data && (
         <section aria-live="polite">
@@ -146,17 +156,17 @@ export default function PublicMapPage() {
           </h2>
           <ul className="grid gap-3 sm:grid-cols-2">
             {data.features.slice(0, 20).map((f, i) => (
-              <li key={i} className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200">
+              <li key={i} className={`${card} p-4`}>
                 <div className="flex items-start justify-between gap-2">
                   <p className="font-medium leading-snug">{f.properties.place_label}</p>
                   <span className="shrink-0 rounded-md px-2 py-0.5 text-sm font-bold text-white" style={{ backgroundColor: urgencyColor(f.properties.current_urgency) }}>
                     {f.properties.current_urgency?.toFixed(1) ?? '—'}
                   </span>
                 </div>
-                <p className="text-sm text-slate-500">
+                <p className="text-sm text-slate-600">
                   {infraLabel(f.properties.infrastructure_type)} · {urgencyWord(f.properties.current_urgency)} · {STATUS_LABEL[f.properties.status]}
                 </p>
-                <div className="mt-2 flex items-center gap-2 text-xs text-slate-500">
+                <div className="mt-2 flex items-center gap-2 text-xs text-slate-600">
                   <TrendBadge trend={f.properties.trend} />
                   <span>{f.properties.confirmations_count} confirmaciones · {formatDate(f.properties.updated_at)}</span>
                 </div>

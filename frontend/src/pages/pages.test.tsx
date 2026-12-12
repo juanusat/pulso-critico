@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { normalizeCode } from './TrackingPage'
 import TrackingPage from './TrackingPage'
 
+vi.mock('../hooks/usePublicConfig', () => ({
+  usePublicConfig: () => ({ config: { public_map_enabled: true, public_map_max_radius_km: 5 }, loading: false }),
+}))
+
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 

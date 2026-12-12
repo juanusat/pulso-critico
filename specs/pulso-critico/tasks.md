@@ -180,6 +180,43 @@
 
 ---
 
+## Fase 7B: Pulido Estético, Identidad Visual por Rol y UX Moderna
+
+- [x] **7.3 Instalar librerías de diseño, tipografía y paleta moderna (`lucide-react`, `sonner`, `recharts`)**
+  - Instalar en `frontend/`: `lucide-react` (iconografía vectorial en toda la UI), `sonner` (notificaciones toast modernas con `<Toaster richColors position="top-right" />`) y `recharts` (gráficos de evolución y observabilidad).
+  - Cargar `Plus Jakarta Sans` (títulos/display) e `Inter` (cuerpo) en `frontend/index.html`, cambiar `theme-color` a `#0d9488`, y aplicar fondo claro suave (`#f8fafc`) en `index.css`.
+  - Migrar `Layout.tsx` y `PanelLayout.tsx` de header oscuro corporativo (`bg-slate-900`) a un **header claro translúcido** (`bg-white/90 backdrop-blur-md border-b border-slate-200/80`) con acentos **teal (`#0d9488`) y sky (`#0284c7`)**, pill de estado **En línea / Sin conexión** con icono y botón visible **"Instalar app"** cuando el navegador dispare `beforeinstallprompt`.
+  - Revisar toda la interfaz para aplicar **ortografía en español** (mayúsculas solo en inicio de oración, nombres propios y siglas como `IA`, `UBIGEO`, `GPS`, `PWA`, `CSV`, `COER`, `INDECI`, `ADMIN`).
+  - _Requisitos: REQ-01, REQ-08_
+
+- [x] **7.4 Renovar estética del Portal Ciudadano (`PublicReportPage.tsx`, `TrackingPage.tsx`, `PublicMapPage.tsx`)**
+  - Agregar un **Hero banner con degradado** (`from-teal-600 via-sky-600 to-indigo-600`, `rounded-3xl`, sombra suave) con badge descriptivo y navegación clara por píldoras (con iconos de `lucide-react`).
+  - Reorganizar `PublicReportPage.tsx` en **2 columnas en desktop** (`grid-cols-1 lg:grid-cols-12`: 7 columnas para fotografía, chips y comentario; 5 columnas para mapa Leaflet + GPS) dentro de tarjetas `rounded-3xl`.
+  - Reemplazar el selector plano de categoría por **chips visuales con icono** (Puente, Vía o carretera, Poste eléctrico, Colegio, Agua o drenaje, Edificación) con estado activo `bg-teal-600 text-white`.
+  - Estilizar la zona de carga fotográfica con borde punteado suave (`border-teal-200 bg-teal-50/40`), botones **"Tomar foto"** (cámara) y **"Elegir archivo"** (galería) con iconos, y **eliminar cualquier texto que avise al usuario que la imagen se va a comprimir u optimizar** (la compresión WebP ocurre de forma transparente).
+  - Reemplazar alertas inline estáticas por toasts de `sonner` (con `id` fijo para GPS evitando acumulación de notificaciones).
+  - _Requisitos: REQ-01, REQ-02, REQ-06_
+
+- [x] **7.5 Renovar estética de Login (`LoginPage.tsx`) y Panel Operativo diferenciado por rol (`DashboardPage.tsx`, `IncidentDrawer.tsx`, `IncidentList.tsx`)**
+  - En `LoginPage.tsx`: diseñar tarjeta `rounded-3xl` con cabecera degradada (`from-teal-600 to-sky-600`) e icono `KeyRound`, y botones con acento teal en lugar de negro plano.
+  - En `DashboardPage.tsx` / `PanelLayout.tsx`: agregar un **banner cromático distintivo según el rol** autenticado (`LOCAL`: `from-emerald-600 to-teal-600` con icono `Building2`; `REGIONAL`: `from-indigo-600 to-violet-600` con `MapPinned`; `NACIONAL`: `from-sky-600 to-blue-700` con `Globe2`; `ADMIN`: `from-amber-500 to-orange-600` con `Shield`) mostrando entidad, jurisdicción y código UBIGEO.
+  - Agregar **4 tarjetas KPI** encima del mapa/lista: Incidentes en jurisdicción, Críticos (`≥ 4.0`, borde `rose-200`), Empeorando (`≥ 2 h`, borde `amber-200`) y Resueltos (borde `emerald-200`), más leyenda de colores de urgencia debajo del mapa.
+  - Estilizar `IncidentDrawer.tsx` con cabecera degradada suave, 4 métricas en tarjetas con tintes (`rose-50`, `amber-50`, `sky-50`, `teal-50`), bloque destacado de **Diagnóstico técnico IA** con icono `Sparkles`, **curva de evolución de urgencia (`1.0–5.0`) con `recharts` (`LineChart`)** cuando haya `> 1` evaluación, y tarjetas visuales de evidencias diferenciando `OFICIAL`, `IA INITIAL/EVOLUTION`, `DUPLICADO (0 tokens)` e histórico `< 2h`.
+  - _Requisitos: REQ-04, REQ-05, REQ-07, REQ-08_
+
+- [x] **7.6 Renovar estética del Panel Admin (`AdminPage.tsx`, `SettingsSection.tsx`, `MetricsSection.tsx`, `UsersSection.tsx`)**
+  - En `AdminPage.tsx`: agregar banner degradado cálido (`from-amber-500 via-orange-500 to-rose-500`, `rounded-3xl`) integrando las pestañas en píldoras con iconos (`Map`, `Activity`, `Users`) y botón de refrescar.
+  - En `SettingsSection.tsx`: asegurar que el toggle de `public_map_enabled` use `shrink-0 relative inline-flex items-center w-12 h-7 rounded-full p-0.5` con círculo `w-6 h-6` y `translate-x-5` (sin desbordarse en móvil), y redactar descripciones limpias en español sin rutas técnicas entre backticks.
+  - En `MetricsSection.tsx`: incorporar tarjetas KPI con tintes suaves (`emerald-50`, `sky-50`, `amber-50`) y un **gráfico de barras con `recharts` (`BarChart`)** comparando Incidentes, Evidencias y Duplicados evitados (0 IA).
+  - En `UsersSection.tsx`: envolver formulario y tabla en tarjeta `rounded-3xl` con badges de estado (`Activa` / `Inactiva`) en píldoras verde/rosa.
+  - _Requisitos: REQ-05, REQ-06_
+
+- [x] **7.7 Verificar pruebas existentes y compilación tras pulido visual**
+  - Ejecutar `cd frontend && npm run typecheck && npm test && npm run build` asegurando 0 errores de TypeScript y 100% de tests pasando tras las mejoras visuales.
+  - _Requisitos: REQ-01 a REQ-10_
+
+---
+
 ## Fase 8: Despliegue en Producción VPS + Cloudflare y Validación E2E (Horas 42–46)
 
 - [ ] **8.1 Validar compilación y despliegue en producción sobre puerto `4130`**

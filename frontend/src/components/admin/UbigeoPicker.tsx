@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../../api/client'
 import type { UbigeoOption, ZoneLevel } from '../../api/types'
 import { useDebounced } from '../../hooks/useDebounced'
+import { fieldClass } from '../../lib/theme'
 import { LEVEL_LABEL } from '../../lib/layers'
 
 interface Props {
@@ -42,9 +43,9 @@ export default function UbigeoPicker({ levels, value, valueName, onChange }: Pro
   return (
     <div className="space-y-2">
       {value && (
-        <p className="flex items-center justify-between rounded-lg bg-sky-50 px-3 py-2 text-sm">
+        <p className="flex items-center justify-between rounded-xl bg-teal-50 px-3 py-2 text-sm">
           <span><strong>{valueName ?? value}</strong> <span className="font-mono text-xs text-slate-500">UBIGEO {value}</span></span>
-          <button type="button" onClick={() => onChange(null)} className="text-xs text-sky-700 underline">Cambiar</button>
+          <button type="button" onClick={() => onChange(null)} className="text-xs font-medium text-teal-700 underline">Cambiar</button>
         </p>
       )}
       {!value && (
@@ -52,15 +53,15 @@ export default function UbigeoPicker({ levels, value, valueName, onChange }: Pro
           <div className="flex gap-2">
             {levels.length > 1 && (
               <select aria-label="Nivel de jurisdicción" value={level} onChange={(e) => { setLevel(e.target.value as ZoneLevel); setResults([]) }}
-                className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm">
+                className={`${fieldClass} !w-auto`}>
                 {levels.map((l) => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}
               </select>
             )}
             <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Buscar jurisdicción"
               placeholder={level === 'DEP' ? 'Buscar departamento…' : 'Nombre o código (mín. 2 letras)…'}
-              className="min-w-0 flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm" />
+              className={`${fieldClass} min-w-0 flex-1`} />
           </div>
-          <ul className="max-h-44 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200" aria-label="Resultados">
+          <ul className="max-h-44 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200" aria-label="Resultados">
             {loading && <li className="p-2 text-sm text-slate-500">Buscando…</li>}
             {!loading && results.length === 0 && <li className="p-2 text-sm text-slate-500">{debounced.length < 2 && level !== 'DEP' ? 'Escribe al menos 2 caracteres.' : 'Sin resultados.'}</li>}
             {results.map((o) => (

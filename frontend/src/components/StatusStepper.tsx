@@ -5,7 +5,7 @@ const STEPS: IncidentStatus[] = ['REPORTADO', 'VERIFICADO', 'EN_REPARACION', 'RE
 export function StatusStepper({ status }: { status: IncidentStatus }) {
   if (status === 'DESCARTADO') {
     return (
-      <p className="rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-700">
+      <p className="rounded-2xl bg-slate-100 px-4 py-3 text-sm text-slate-700">
         Este reporte fue <strong>descartado</strong> tras la revisión de la entidad responsable.
       </p>
     )
@@ -27,7 +27,7 @@ export function StatusStepper({ status }: { status: IncidentStatus }) {
             >
               {done ? '✓' : i + 1}
             </span>
-            <span className={`mt-1 block text-[11px] leading-tight sm:text-xs ${i === current ? 'font-semibold text-slate-900' : 'text-slate-500'}`}>
+            <span className={`mt-1 block text-[11px] leading-tight sm:text-xs ${i === current ? 'font-semibold text-slate-900' : 'text-slate-600'}`}>
               {STATUS_LABEL[step]}
             </span>
           </li>
