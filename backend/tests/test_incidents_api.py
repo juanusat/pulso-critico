@@ -11,16 +11,19 @@ from app.core import storage
 from app.core.security import create_token
 from app.db.models import (
     AiStatus,
+    CriticalPoi,
     EventType,
     Evidence,
     Incident,
     IncidentEvent,
     IncidentStatus,
+    PoiCategory,
     Role,
     SourceType,
     Trend,
     User,
 )
+from app.services.incident_service import refresh_priority
 from tests.conftest import make_user
 from tests.helpers import photo
 
@@ -263,4 +266,47 @@ async def test_metricas_solo_admin_y_con_ahorro_de_ia(client, session, data):
     assert (m["evidences_total"], m["duplicates_total"], m["duplicates_pct"]) == (5, 2, 40.0)
     assert (m["ai_calls_avoided"], m["ai_completed"], m["ai_pending"]) == (3, 1, 1)
     assert m["ai_today"]["paid_calls_limit"] > 0 and isinstance(m["queue_pending"], int)
+
+
+async def test_corredor_vital_interrumpido_en_radio_2km(client, session, data):
+    u = await users(session)
+    h = auth(u["nacional"])
+    # Puente crítico A está en (-79.8450, -6.7650) con urgencia 4.6
+    # Agregamos 2 servicios esenciales dentro de 2 km y 1 fuera (~5 km) + 1 energía (no esencial de corredor)
+    session.add_all([
+        CriticalPoi(name="Hospital Regional Test", category=PoiCategory.HOSPITAL, impact_weight=25,
+                    ubigeo_code="140101", geom="SRID=4326;POINT(-79.8400 -6.7610)"),
+        CriticalPoi(name="Planta Agua Test", category=PoiCategory.AGUA_SANEAMIENTO, impact_weight=20,
+                    ubigeo_code="140101", geom="SRID=4326;POINT(-79.8350 -6.7650)"),
+        CriticalPoi(name="Hospital Lejano", category=PoiCategory.HOSPITAL, impact_weight=25,
+                    ubigeo_code="140101", geom="SRID=4326;POINT(-79.8000 -6.7200)"),
+        CriticalPoi(name="Subestación Cerca", category=PoiCategory.ENERGIA, impact_weight=15,
+                    ubigeo_code="140101", geom="SRID=4326;POINT(-79.8440 -6.7650)"),
+    ])
+    await session.flush()
+
+    inc_a = data["A"]
+    await refresh_priority(session, inc_a)
+    await session.flush()
+    # 4.6*18 (82.8) + poi_bonus(15, ~110m -> 15) + conf(1*2.5=2.5) + empeorando(15) + corridor(10+3*2=16) = 131.30
+    assert float(inc_a.priority_index) >= 130.0
+
+    detail = (await client.get(f"/api/incidents/{inc_a.id}", headers=h)).json()
+    vc = detail["vital_corridor"]
+    assert vc is not None and vc["interrupted"] is True
+    assert vc["radius_m"] == 2000 and vc["affected_count"] >= 2
+    names = {s["name"] for s in vc["affected_services"]}
+    assert "Hospital Regional Test" in names and "Planta Agua Test" in names
+    assert "Hospital Lejano" not in names and "Subestación Cerca" not in names
+    assert detail["vital_corridor_alert"] is True
+
+    # Vía no crítica B (urgencia 2.2) no dispara corredor vital
+    detail_b = (await client.get(f"/api/incidents/{data['B'].id}", headers=h)).json()
+    assert detail_b["vital_corridor"] is None and detail_b["vital_corridor_alert"] is False
+
+    # El listado incluye el indicador vital_corridor_alert en A pero no en B
+    listing = (await client.get("/api/incidents", headers=h)).json()["items"]
+    by_code = {item["tracking_code"]: item for item in listing}
+    assert by_code["PC-TEST-A"]["vital_corridor_alert"] is True
+    assert by_code["PC-TEST-B"]["vital_corridor_alert"] is False
 

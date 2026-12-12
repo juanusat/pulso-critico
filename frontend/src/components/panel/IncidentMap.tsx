@@ -5,6 +5,7 @@ import { HeatLayer } from 'leaflet.heat'
 import { MarkerClusterGroup } from 'leaflet.markercluster'
 import { useEffect, useRef } from 'react'
 import type { CriticalPoiItem, IncidentFeature, ZonesGeoJson } from '../../api/types'
+import type { CorridorOverlay } from './IncidentDrawer'
 import { type LayerState, POI_STYLE, heatWeight, zoneColor } from '../../lib/layers'
 import { OSM_ATTR, OSM_URL } from '../MiniMapPicker'
 import { type Trend, urgencyColor } from '../../lib/labels'
@@ -23,6 +24,7 @@ interface Props {
   layers: LayerState
   zones: ZonesGeoJson | null
   pois: CriticalPoiItem[]
+  corridor?: CorridorOverlay | null
   onSelect: (id: string) => void
   /** `min_lat,min_lng,max_lat,max_lng` del encuadre actual y su zoom (tras mover/zoom). */
   onViewport: (bbox: string, zoom: number) => void
@@ -47,7 +49,7 @@ function icon(f: IncidentFeature, selected: boolean): L.DivIcon {
 const escapeHtml = (s: string): string =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c)
 
-export default function IncidentMap({ features, boundary, selectedId, focus, layers, zones, pois, onSelect, onViewport }: Props) {
+export default function IncidentMap({ features, boundary, selectedId, focus, layers, zones, pois, corridor, onSelect, onViewport }: Props) {
   const el = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const cluster = useRef<MarkerClusterGroup | null>(null)
@@ -57,6 +59,7 @@ export default function IncidentMap({ features, boundary, selectedId, focus, lay
   const heat = useRef<HeatLayer | null>(null)
   const zonesLayer = useRef<L.GeoJSON | null>(null)
   const poisLayer = useRef<L.LayerGroup | null>(null)
+  const corridorLayer = useRef<L.LayerGroup | null>(null)
   const fitted = useRef(false)
   const selectRef = useRef(onSelect)
   selectRef.current = onSelect
@@ -109,6 +112,7 @@ export default function IncidentMap({ features, boundary, selectedId, focus, lay
       heat.current = null
       zonesLayer.current = null
       poisLayer.current = null
+      corridorLayer.current = null
       markers.current.clear()
     }
   }, [])
@@ -221,6 +225,50 @@ export default function IncidentMap({ features, boundary, selectedId, focus, lay
     })).addTo(m)
     poisLayer.current = group
   }, [layers.pois, pois])
+
+  // Corredor vital interrumpido (radio de 2 km y servicios esenciales afectados)
+  useEffect(() => {
+    const m = map.current
+    if (!m) return
+    corridorLayer.current?.remove()
+    corridorLayer.current = null
+    if (!corridor || !corridor.impact.interrupted) return
+    const items: L.Layer[] = [
+      L.circle([corridor.lat, corridor.lng], {
+        radius: corridor.impact.radius_m,
+        color: '#e11d48',
+        weight: 2,
+        dashArray: '8 6',
+        fillColor: '#fda4af',
+        fillOpacity: 0.12,
+        interactive: false,
+      }),
+    ]
+    for (const s of corridor.impact.affected_services) {
+      const dist = s.distance_m >= 1000 ? `${(s.distance_m / 1000).toFixed(2)} km` : `${s.distance_m} m`
+      const style = POI_STYLE[s.category as keyof typeof POI_STYLE]
+      items.push(
+        L.polyline(
+          [
+            [corridor.lat, corridor.lng],
+            [s.lat, s.lng],
+          ],
+          { color: '#e11d48', weight: 1.5, opacity: 0.55, dashArray: '4 6', interactive: false },
+        ),
+        L.circleMarker([s.lat, s.lng], {
+          radius: 7,
+          color: '#9f1239',
+          weight: 2,
+          fillColor: style?.color ?? '#e11d48',
+          fillOpacity: 0.95,
+        }).bindTooltip(
+          `<strong>${escapeHtml(s.name)}</strong><br/>Corredor vital afectado · ${style?.label ?? s.category} (${dist})`,
+          { direction: 'top' },
+        ),
+      )
+    }
+    corridorLayer.current = L.layerGroup(items).addTo(m)
+  }, [corridor])
 
   // Selección
   useEffect(() => {

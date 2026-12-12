@@ -111,6 +111,23 @@ export function buildEdanHtml(detail: IncidentDetail, qrDataUrl: string, origin:
           .join('')
       : `<tr><td colspan="4" class="muted">Sin servicios críticos registrados dentro de 500 m.</td></tr>`
 
+  const corridor = detail.vital_corridor?.interrupted ? detail.vital_corridor : null
+  const corridorBannerHtml = corridor
+    ? `<div class="semaphore" style="background:#ffe4e6;color:#9f1239;border-color:#fda4af;">Alerta de corredor vital interrumpido (radio ${(corridor.radius_m / 1000).toFixed(0)} km): ${corridor.affected_count} ${corridor.affected_count === 1 ? 'servicio esencial afectado' : 'servicios esenciales afectados'} (+${corridor.bonus_points.toFixed(0)} pts en prioridad)</div>`
+    : ''
+  const corridorTableHtml = corridor
+    ? `<h2>2b. Servicios esenciales afectados por corredor vital interrumpido (radio ${(corridor.radius_m / 1000).toFixed(0)} km)</h2>
+    <table>
+      <thead><tr><th>Servicio esencial</th><th>Categoría</th><th>Distancia</th><th>Peso impacto</th></tr></thead>
+      <tbody>${corridor.affected_services
+        .map(
+          (s) =>
+            `<tr><td>${escapeHtml(s.name)}</td><td>${escapeHtml(POI_CATEGORY_LABEL[s.category] ?? s.category)}</td><td>${s.distance_m >= 1000 ? `${(s.distance_m / 1000).toFixed(2)} km` : `${s.distance_m} m`}</td><td>${s.impact_weight}</td></tr>`,
+        )
+        .join('')}</tbody>
+    </table>`
+    : ''
+
   const resourcesList =
     detail.ai_details?.resources && detail.ai_details.resources.length > 0
       ? `<ul>${detail.ai_details.resources.map((r) => `<li>${escapeHtml(r)}</li>`).join('')}</ul>`
@@ -233,6 +250,7 @@ export function buildEdanHtml(detail: IncidentDetail, qrDataUrl: string, origin:
     </header>
 
     ${sem ? `<div class="semaphore" style="background:${sem.bg};color:${sem.fg};">Semáforo operativo: ${escapeHtml(sem.label)}</div>` : ''}
+    ${corridorBannerHtml}
 
     <div class="grid-4">
       <div class="card"><label>Tipo de infraestructura</label><div class="val">${escapeHtml(infraLabel(detail.infrastructure_type))}</div></div>
@@ -267,6 +285,7 @@ export function buildEdanHtml(detail: IncidentDetail, qrDataUrl: string, origin:
       <thead><tr><th>Servicio esencial</th><th>Categoría</th><th>Distancia</th><th>Peso impacto</th></tr></thead>
       <tbody>${poisRows}</tbody>
     </table>
+    ${corridorTableHtml}
 
     <h2>3. Evolución fotográfica y evidencias (${detail.evidences.length} capturas totales)</h2>
     <div class="photos">${photosHtml || '<p class="muted">Sin evidencias fotográficas.</p>'}</div>

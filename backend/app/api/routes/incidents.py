@@ -2,6 +2,7 @@ import asyncio
 import csv
 import io
 import uuid
+from collections import Counter
 from collections.abc import Iterator
 from typing import Annotated, Any, Literal
 
@@ -24,6 +25,7 @@ from app.db.models import (
     User,
 )
 from app.schemas.incidents import (
+    CorridorPoiOut,
     EventOut,
     EvidenceOut,
     IncidentDetail,
@@ -33,10 +35,13 @@ from app.schemas.incidents import (
     OfficialEvidenceCreated,
     StatusChange,
     StatusChanged,
+    VitalCorridorOut,
 )
+from app.services import geo_service
 from app.services import lifecycle_service as lifecycle
 from app.services.events import event_stream, publish_incident_event
 from app.services.image_service import ImageValidationError, process_image
+from app.services.priority import is_vital_corridor_candidate, vital_corridor_bonus
 
 router = APIRouter(prefix="/incidents", tags=["incidentes"])
 
@@ -111,15 +116,19 @@ def _order(sort: SortKey) -> list[Any]:
     return [Incident.priority_index.desc(), Incident.updated_at.desc()]
 
 
-def _summary(inc: Incident, lat: float, lng: float) -> IncidentSummary:
+_CLOSED_STATUSES = frozenset({IncidentStatus.RESUELTO, IncidentStatus.DESCARTADO})
+
+
+def _summary(inc: Incident, lat: float, lng: float, vital_corridor_alert: bool = False) -> IncidentSummary:
     return IncidentSummary(
         id=inc.id, tracking_code=inc.tracking_code, place_label=inc.place_label,
         ubigeo_code=inc.ubigeo_code, infrastructure_type=inc.infrastructure_type, status=inc.status,
         current_urgency=float(inc.current_urgency) if inc.current_urgency is not None else None,
         trend=inc.trend, priority_index=float(inc.priority_index), semaphore=inc.semaphore,
         confirmations_count=inc.confirmations_count, nearest_poi_name=inc.nearest_poi_name,
-        nearest_poi_distance_m=inc.nearest_poi_distance_m, lat=lat, lng=lng,
-        last_ai_eval_at=inc.last_ai_eval_at, created_at=inc.created_at, updated_at=inc.updated_at)
+        nearest_poi_distance_m=inc.nearest_poi_distance_m, vital_corridor_alert=vital_corridor_alert,
+        lat=lat, lng=lng, last_ai_eval_at=inc.last_ai_eval_at, created_at=inc.created_at,
+        updated_at=inc.updated_at)
 
 
 @router.get("", response_model=IncidentPage)
@@ -133,7 +142,13 @@ async def list_incidents(
     total = await session.scalar(select(func.count()).select_from(base.order_by(None).subquery())) or 0
     rows = (await session.execute(
         base.order_by(*_order(sort)).limit(page_size).offset((page - 1) * page_size))).all()
-    return IncidentPage(items=[_summary(i, lat, lng) for i, lat, lng in rows],
+    candidate_ids = [
+        i.id for i, _, _ in rows
+        if i.status not in _CLOSED_STATUSES
+        and is_vital_corridor_candidate(i.infrastructure_type, i.current_urgency)
+    ]
+    corridor_ids = await geo_service.vital_corridor_incident_ids(session, candidate_ids)
+    return IncidentPage(items=[_summary(i, lat, lng, i.id in corridor_ids) for i, lat, lng in rows],
                         total=total, page=page, page_size=page_size)
 
 
@@ -238,10 +253,36 @@ async def incident_detail(incident_id: uuid.UUID, user: CurrentUser, session: Se
         {"id": incident.id})).all()
     ubigeo_name = await session.scalar(select(Ubigeo.name).where(Ubigeo.code == incident.ubigeo_code))
 
+    vital_corridor: VitalCorridorOut | None = None
+    if incident.status not in _CLOSED_STATUSES and is_vital_corridor_candidate(
+        incident.infrastructure_type, incident.current_urgency
+    ):
+        affected = await geo_service.corridor_affected_pois(session, float(coords[0]), float(coords[1]))
+        by_category = dict(Counter(p.category for p in affected))
+        bonus = float(vital_corridor_bonus(incident.infrastructure_type, incident.current_urgency, len(affected)))
+        vital_corridor = VitalCorridorOut(
+            interrupted=len(affected) > 0,
+            radius_m=geo_service.CORRIDOR_IMPACT_RADIUS_M,
+            bonus_points=bonus,
+            affected_count=len(affected),
+            by_category=by_category,
+            affected_services=[
+                CorridorPoiOut(
+                    name=p.name,
+                    category=p.category,
+                    impact_weight=p.impact_weight,
+                    distance_m=int(p.distance_m),
+                    lat=p.lat,
+                    lng=p.lng,
+                )
+                for p in affected
+            ],
+        )
+
     def f(v: Any) -> float | None:
         return float(v) if v is not None else None
 
-    summary = _summary(incident, coords[0], coords[1])
+    summary = _summary(incident, coords[0], coords[1], bool(vital_corridor and vital_corridor.interrupted))
     return IncidentDetail(
         **summary.model_dump(), ubigeo_name=ubigeo_name, ai_summary=incident.ai_summary,
         recommended_action=incident.recommended_action, ai_details=incident.ai_details,
@@ -256,7 +297,8 @@ async def incident_detail(incident_id: uuid.UUID, user: CurrentUser, session: Se
                          notes=ev.notes, actor_name=n, actor_entity=ent, created_at=ev.created_at)
                 for ev, n, ent in events],
         nearby_pois=[NearbyPoiOut(name=p[0], category=p[1], impact_weight=p[2], distance_m=int(p[3]))
-                     for p in pois])
+                     for p in pois],
+        vital_corridor=vital_corridor)
 
 
 @router.patch("/{incident_id}/status", response_model=StatusChanged)

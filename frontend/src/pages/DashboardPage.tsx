@@ -6,7 +6,7 @@ import type {
 import { useAuth } from '../auth/AuthContext'
 import KpiCards, { UrgencyLegend } from '../components/panel/KpiCards'
 import RoleBanner from '../components/panel/RoleBanner'
-import IncidentDrawer from '../components/panel/IncidentDrawer'
+import IncidentDrawer, { type CorridorOverlay } from '../components/panel/IncidentDrawer'
 import IncidentList from '../components/panel/IncidentList'
 import IncidentMap, { type BoundaryFeature } from '../components/panel/IncidentMap'
 import FilterBar from '../components/panel/FilterBar'
@@ -37,6 +37,7 @@ export default function DashboardPage() {
   const [pois, setPois] = useState<CriticalPoiItem[]>([])
   const [boundary, setBoundary] = useState<BoundaryFeature | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [corridor, setCorridor] = useState<CorridorOverlay | null>(null)
   const [focus, setFocus] = useState<{ lat: number; lng: number; nonce: number } | null>(null)
   const [tab, setTab] = useState<'mapa' | 'lista'>('mapa')
   const [error, setError] = useState<string | null>(null)
@@ -179,7 +180,7 @@ export default function DashboardPage() {
       <section className={`relative min-h-0 flex-1 lg:block ${tab === 'mapa' ? '' : 'hidden'}`} aria-label="Mapa">
         <IncidentMap features={features} boundary={boundary} selectedId={selectedId} focus={focus}
           onSelect={(id) => { const f = features.find((x) => x.properties.id === id); select(id, f ? { lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] } : undefined) }}
-          layers={layers} zones={zones} pois={pois}
+          layers={layers} zones={zones} pois={pois} corridor={corridor}
           onViewport={(b, z) => { setBbox(b); setZoom(z) }} />
         <LayerControl layers={layers} levels={[...levels]} zoneLevel={zoneLevel} zoom={zoom}
           peak={zones?.max_damage_index ?? 0} onChange={changeLayers} />
@@ -203,8 +204,10 @@ export default function DashboardPage() {
           <UrgencyLegend />
         </div>
         {selectedId && (
-          <IncidentDrawer incidentId={selectedId} version={drawerVersion} onClose={() => setSelectedId(null)}
-            onChanged={() => setRefresh((n) => n + 1)} />
+          <IncidentDrawer incidentId={selectedId} version={drawerVersion}
+            onClose={() => { setSelectedId(null); setCorridor(null) }}
+            onChanged={() => setRefresh((n) => n + 1)}
+            onCorridorChange={setCorridor} />
         )}
       </section>
       </div>

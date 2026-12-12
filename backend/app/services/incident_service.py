@@ -27,7 +27,11 @@ from app.services.image_service import (
     build_media_key,
     hamming_distance,
 )
-from app.services.priority import compute_priority_index
+from app.services.priority import (
+    compute_priority_index,
+    is_vital_corridor_candidate,
+    vital_corridor_bonus,
+)
 from app.services.settings_service import get_settings_cached
 from app.services.tracking import generate_tracking_code
 
@@ -63,9 +67,14 @@ async def recalculate_priority(session: AsyncSession, incident: Incident, lat: f
     poi = await geo_service.nearest_poi(session, lat, lng)
     incident.nearest_poi_name = poi.name[:180] if poi else None
     incident.nearest_poi_distance_m = int(poi.distance_m) if poi else None
+    corridor_pts = 0.0
+    if is_vital_corridor_candidate(incident.infrastructure_type, incident.current_urgency):
+        affected = await geo_service.corridor_affected_pois(session, lat, lng)
+        corridor_pts = float(vital_corridor_bonus(incident.infrastructure_type, incident.current_urgency, len(affected)))
     incident.priority_index = compute_priority_index(
         incident.current_urgency, incident.confirmations_count, incident.trend,
-        poi.impact_weight if poi else None, poi.distance_m if poi else None)
+        poi.impact_weight if poi else None, poi.distance_m if poi else None,
+        corridor_bonus=corridor_pts)
 
 
 async def _find_active_incident(

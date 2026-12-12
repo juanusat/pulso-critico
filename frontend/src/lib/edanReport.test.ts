@@ -89,4 +89,29 @@ describe('edanReport', () => {
     expect(html).toContain('&lt;crítica&gt;')
     expect(html).not.toContain('<crítica>')
   })
+
+  it('incluye alerta y tabla de corredor vital interrumpido cuando aplica', () => {
+    const withCorridor: IncidentDetail = {
+      ...SAMPLE_DETAIL,
+      vital_corridor_alert: true,
+      vital_corridor: {
+        interrupted: true,
+        radius_m: 2000,
+        bonus_points: 16,
+        affected_count: 2,
+        by_category: { HOSPITAL: 1, AGUA_SANEAMIENTO: 1 },
+        affected_services: [
+          { name: 'Hospital Regional Lambayeque', category: 'HOSPITAL', impact_weight: 25, distance_m: 1250, lat: -6.76, lng: -79.84 },
+          { name: 'Planta EPSEL', category: 'AGUA_SANEAMIENTO', impact_weight: 20, distance_m: 840, lat: -6.77, lng: -79.83 },
+        ],
+      },
+    }
+    const html = buildEdanHtml(withCorridor, 'data:image/png;base64,AAAA', 'https://pulsocritico.quartzary.com')
+    expect(html).toContain('Alerta de corredor vital interrumpido (radio 2 km)')
+    expect(html).toContain('+16 pts en prioridad')
+    expect(html).toContain('Hospital Regional Lambayeque')
+    expect(html).toContain('1.25 km')
+    expect(html).toContain('Planta EPSEL')
+    expect(html).toContain('840 m')
+  })
 })
