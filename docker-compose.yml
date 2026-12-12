@@ -11,7 +11,6 @@ networks:
 volumes:
   pg_data:
   redis_data:
-  minio_data:
 
 services:
   nginx:
@@ -47,7 +46,6 @@ services:
       - ./data:/srv/data:ro
     depends_on:
       migrate: { condition: service_completed_successfully }
-      minio: { condition: service_healthy }
     networks: [pulso_net]
 
   fastapi:
@@ -63,7 +61,6 @@ services:
     depends_on:
       postgis: { condition: service_healthy }
       redis: { condition: service_healthy }
-      minio: { condition: service_healthy }
       seed: { condition: service_completed_successfully }
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health/live', timeout=3)"]
@@ -83,7 +80,6 @@ services:
     depends_on:
       postgis: { condition: service_healthy }
       redis: { condition: service_healthy }
-      minio: { condition: service_healthy }
       seed: { condition: service_completed_successfully }
     networks: [pulso_net]
     mem_limit: 512m
@@ -126,24 +122,3 @@ services:
     networks: [pulso_net]
     mem_limit: 256m
     restart: unless-stopped
-
-  minio:
-    image: pgsty/minio:latest
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
-    ports:
-      - "127.0.0.1:4134:9000"
-      - "127.0.0.1:4135:9001"
-    volumes:
-      - minio_data:/data
-    healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:9000/minio/health/live || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 6
-    networks: [pulso_net]
-    mem_limit: 512m
-    restart: unless-stopped
-

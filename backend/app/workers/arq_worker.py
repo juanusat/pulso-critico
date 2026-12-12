@@ -55,7 +55,7 @@ async def assess_initial(ctx: dict[str, Any], evidence_id: str) -> str:
     try:
         image = await storage.download_bytes(context.minio_key)
         result, model = await router.assess_initial(image, context.category_hint)
-    except Exception as exc:  # incluye AllProvidersFailedError y fallos de MinIO
+    except Exception as exc:  # incluye AllProvidersFailedError y fallos de S3
         await _fail_or_retry(ctx, eid, exc)
         return "fallido"
     async with factory() as session:

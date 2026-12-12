@@ -21,7 +21,9 @@ const pinIcon = L.divIcon({
   className: 'pc-pin',
   html: '<span style="background:#dc2626"><b>!</b></span>',
   iconSize: [30, 30],
-  iconAnchor: [4, 30],
+  // La punta del pin (esquina inferior izquierda del cuadrado de 30 px rotado -45°) cae en el centro
+  // horizontal y a 15 + 15·√2 ≈ 36 px del borde superior.
+  iconAnchor: [15, 36],
 })
 
 /** Mini-mapa para ajustar con precisión la ubicación del daño (clic o arrastrar el pin). */

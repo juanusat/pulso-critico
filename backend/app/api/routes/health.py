@@ -1,9 +1,9 @@
-import httpx
 import redis.asyncio as aioredis
 from fastapi import APIRouter
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from app.core import storage
 from app.core.config import get_settings
 
 router = APIRouter(tags=["health"])
@@ -36,11 +36,10 @@ async def _check_redis() -> bool:
         await client.aclose()
 
 
-async def _check_minio() -> bool:
-    url = f"http://{get_settings().minio_endpoint}/minio/health/live"
+async def _check_s3() -> bool:
     try:
-        async with httpx.AsyncClient(timeout=3) as client:
-            return (await client.get(url)).status_code == 200
+        await storage.ensure_bucket()
+        return True
     except Exception:
         return False
 
@@ -50,7 +49,7 @@ async def health() -> dict[str, object]:
     checks = {
         "postgis": await _check_postgis(),
         "redis": await _check_redis(),
-        "minio": await _check_minio(),
+        "s3": await _check_s3(),
     }
     return {"status": "ok" if all(checks.values()) else "degraded", "checks": checks}
 

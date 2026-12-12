@@ -14,10 +14,10 @@ class Settings(BaseSettings):
 
     redis_url: str = "redis://redis:6379/0"
 
-    minio_endpoint: str = "minio:9000"
-    minio_root_user: str = "minioadmin"
-    minio_root_password: str = ""
-    minio_bucket: str = "pulsocritico-media"
+    aws_region: str = "us-east-2"
+    s3_bucket: str = "infratriage-media-prod"
+    aws_access_key_id: str = ""
+    aws_secret_access_key: str = ""
 
     jwt_secret: str = ""
     jwt_access_minutes: int = 30

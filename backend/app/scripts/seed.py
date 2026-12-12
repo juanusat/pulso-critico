@@ -163,7 +163,7 @@ async def reset_demo_data(session: AsyncSession) -> None:
 
 async def run_deploy(refresh_geo: bool, reset: bool) -> None:
     await storage.ensure_bucket()
-    print(f"[deploy] bucket '{get_settings().minio_bucket}' listo")
+    print(f"[deploy] bucket '{get_settings().s3_bucket}' (S3) listo")
     async with SessionLocal() as session:
         if reset:
             await reset_demo_data(session)
