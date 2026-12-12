@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ApiError, api } from '../../api/client'
 import type { EvidenceOut, IncidentDetail } from '../../api/types'
-import { Camera, Gauge, Sparkles, Users, X, Zap } from 'lucide-react'
+import { Camera, FileText, Gauge, Sparkles, Users, X, Zap } from 'lucide-react'
+import { toast } from 'sonner'
+import { openEdanReport } from '../../lib/edanReport'
 import { classifyEvidence, comparable, defaultPair, evidenceBadge, TONE_CLASS } from '../../lib/evidence'
 import { STATUS_LABEL, formatDate, infraLabel } from '../../lib/labels'
 import { StatusStepper } from '../StatusStepper'
@@ -51,6 +53,7 @@ export default function IncidentDrawer({ incidentId, version, onClose, onChanged
   const [error, setError] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
   const [pair, setPair] = useState<[EvidenceOut | null, EvidenceOut | null]>([null, null])
+  const [printing, setPrinting] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -79,14 +82,38 @@ export default function IncidentDrawer({ incidentId, version, onClose, onChanged
   const options = useMemo(() => (detail ? comparable(detail.evidences) : []), [detail])
   const done = () => { setReload((n) => n + 1); onChanged() }
 
+  async function handleEdanPrint() {
+    if (!detail || printing) return
+    setPrinting(true)
+    try {
+      const opened = await openEdanReport(detail)
+      if (!opened) toast.error('Permite ventanas emergentes para abrir la ficha EDAN imprimible.')
+    } catch {
+      toast.error('No se pudo generar la ficha EDAN.')
+    } finally {
+      setPrinting(false)
+    }
+  }
+
   return (
     <aside className="absolute inset-y-0 right-0 z-[1000] flex w-full flex-col bg-white shadow-2xl sm:w-[460px]" aria-label="Detalle del incidente">
-      <header className="flex items-start gap-3 border-b border-teal-100 bg-gradient-to-br from-teal-50 via-sky-50 to-white p-4">
+      <header className="flex items-start gap-2 border-b border-teal-100 bg-gradient-to-br from-teal-50 via-sky-50 to-white p-4">
         <div className="min-w-0 flex-1">
           <p className="font-mono text-xs text-teal-700">{detail?.tracking_code ?? '…'}</p>
           <h2 className="font-display text-lg font-bold leading-snug text-slate-900">{detail?.place_label ?? (error ? 'No disponible' : 'Cargando…')}</h2>
           {detail && <p className="text-sm text-slate-600">{infraLabel(detail.infrastructure_type)} · UBIGEO {detail.ubigeo_code}{detail.ubigeo_name ? ` · ${detail.ubigeo_name}` : ''}</p>}
         </div>
+        {detail && (
+          <button
+            type="button"
+            disabled={printing}
+            onClick={() => void handleEdanPrint()}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-teal-700 disabled:opacity-50"
+          >
+            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+            {printing ? 'Generando…' : 'Ficha EDAN'}
+          </button>
+        )}
         <button type="button" onClick={onClose} aria-label="Cerrar detalle" className="rounded-full p-2 text-slate-500 hover:bg-white/80"><X className="h-5 w-5" aria-hidden="true" /></button>
       </header>
       <div className="flex-1 space-y-4 overflow-y-auto p-4 pb-10">
