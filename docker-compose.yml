@@ -96,10 +96,13 @@ services:
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      # -h 127.0.0.1 fuerza TCP: durante el initdb de un volumen nuevo el servidor temporal solo escucha
+      # por socket Unix y pg_isready sin -h respondería "sano" antes de tiempo (migrate fallaba por eso).
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 20
+      start_period: 10s
     networks: [pulso_net]
     mem_limit: 1024m
     restart: unless-stopped
