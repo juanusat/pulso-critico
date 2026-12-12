@@ -70,16 +70,16 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md py-6">
+    <div className="mx-auto max-w-md">
       <div className="overflow-hidden rounded-3xl bg-white shadow-lg ring-1 ring-slate-200/70">
-        <div className="bg-gradient-to-br from-teal-600 to-sky-600 px-6 py-6 text-white">
+        <div className="bg-gradient-to-br from-teal-600 to-sky-600 px-6 py-4 text-white">
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/20 ring-1 ring-white/30">
             <KeyRound className="h-6 w-6" aria-hidden="true" />
           </span>
-          <h1 className="mt-3 text-2xl font-bold tracking-tight">Acceso para entidades</h1>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight">Acceso para entidades</h1>
           <p className="mt-1 text-sm text-white/90">COER, gobiernos regionales y municipalidades. Cada cuenta ve solo los incidentes de su jurisdicción.</p>
         </div>
-        <form onSubmit={submit} className="space-y-4 p-6">
+        <form onSubmit={submit} className="space-y-3 p-5">
           <label className="block text-sm">
             <span className="mb-1 block font-medium text-slate-700">Correo institucional</span>
             <input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className={fieldClass} />
@@ -94,7 +94,7 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <section aria-labelledby="reference-accounts" className="border-t border-slate-100 bg-slate-50/60 px-6 pb-6 pt-4">
+        <section aria-labelledby="reference-accounts" className="border-t border-slate-100 bg-slate-50/60 px-5 pb-4 pt-3">
           <h2 id="reference-accounts" className="text-xs font-semibold text-slate-500">Cuentas de referencia por rol</h2>
           <ul className="mt-2 grid grid-cols-2 gap-2">
             {REFERENCE_ACCOUNTS.map((account) => {

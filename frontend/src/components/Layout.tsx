@@ -48,12 +48,12 @@ export default function Layout() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-3">
         <Outlet />
       </main>
 
-      <footer className="border-t border-slate-200 bg-white px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-xs text-slate-500">
-        Prototipo demostrativo. No constituye una herramienta certificada para decisiones operativas reales.
+      <footer className="border-t border-slate-200 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-center text-xs text-slate-500">
+        Desarrollado por Alpaca Team - Todos los derechos reservados 2026
         <br />
         Mapas © colaboradores de OpenStreetMap.
       </footer>
