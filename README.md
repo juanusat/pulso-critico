@@ -29,7 +29,7 @@ Producción: `docker compose --profile prod up -d --build` (Nginx en `0.0.0.0:41
 
 ## Servicios y datos externos
 
-- Google AI Studio / Vertex AI Express (Gemini 2.5 Flash): evaluación de imágenes.
+- Google AI Studio (Gemini 3.5 Flash Lite, `gemini-3.5-flash-lite`): evaluación de imágenes. También admite Vertex AI Express mediante `GEMINI_ENDPOINT=vertex`.
 - OpenRouter (`google/gemini-2.5-flash-lite`): respaldo de IA con tope diario.
 - OpenStreetMap: tiles del mapa y puntos de infraestructura crítica.
 - HDX / UN OCHA COD-AB Perú (INEI/IGN): límites UBIGEO.
