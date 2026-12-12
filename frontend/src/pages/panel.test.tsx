@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -127,6 +127,68 @@ describe('CompareSlider', () => {
   it('pide al menos dos capturas', () => {
     render(<CompareSlider options={[a]} before={a} after={null} onChange={() => undefined} />)
     expect(screen.getByText(/al menos dos capturas/i)).toBeInTheDocument()
+  })
+})
+
+
+describe('cuentas de referencia en el login', () => {
+  const renderLogin = () => render(app('/ingresar'))
+  const email = () => screen.getByLabelText(/correo/i) as HTMLInputElement
+  const password = () => screen.getByLabelText(/contraseña/i) as HTMLInputElement
+
+  it('muestra las 6 cuentas con su rol y jurisdicción', async () => {
+    renderLogin()
+    const section = await screen.findByRole('region', { name: 'Cuentas de referencia por rol' })
+    expect(within(section).getAllByRole('button')).toHaveLength(6)
+    for (const text of ['Admin central', 'INDECI nacional', 'COER Lambayeque', 'COER Piura', 'Muni Chiclayo', 'Muni JLO',
+      'Regional · 14', 'Regional · 20', 'Local · 140101', 'Local · 140105', 'admin@pulsocritico.pe', 'muni.jlo@pulsocritico.pe']) {
+      expect(within(section).getByText(text)).toBeInTheDocument()
+    }
+  })
+
+  it('al pulsar una cuenta demo rellena correo y contraseña sin enviar el formulario', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch')
+    renderLogin()
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Usar la cuenta COER Piura' }))
+    expect(email().value).toBe('coer.piura@pulsocritico.pe')
+    expect(password().value).toBe('PulsoDemo2026!#9')
+    expect(password()).toHaveFocus()
+    expect(spy).not.toHaveBeenCalled()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('la cuenta de administrador solo rellena el correo y deja la contraseña vacía', async () => {
+    renderLogin()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Usar la cuenta INDECI nacional' }))
+    expect(password().value).not.toBe('')
+    await user.click(screen.getByRole('button', { name: 'Usar la cuenta Admin central' }))
+    expect(email().value).toBe('admin@pulsocritico.pe')
+    expect(password().value).toBe('')
+    expect(password()).toHaveFocus()
+  })
+
+  it('quien conoce la clave borra los 2 últimos caracteres y entra con la contraseña real', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+      String(url).includes('/auth/login') ? json(200, { access_token: 'A', refresh_token: 'R' }) : json(200, profile))
+    renderLogin()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Usar la cuenta Muni Chiclayo' }))
+    await user.type(password(), '{Backspace}{Backspace}')
+    expect(password().value).toBe('PulsoDemo2026!')
+    await user.click(screen.getByRole('button', { name: 'Ingresar' }))
+    const login = spy.mock.calls.find(([u]) => String(u).includes('/auth/login'))!
+    expect(JSON.parse(String(login[1]!.body))).toEqual({ email: 'muni.chiclayo@pulsocritico.pe', password: 'PulsoDemo2026!' })
+  })
+
+  it('entrar con el valor rellenado sin corregirlo falla, y no hay texto que explique el relleno', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json(401, { detail: 'Correo o contraseña incorrectos.' }))
+    renderLogin()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Usar la cuenta Muni JLO' }))
+    await user.click(screen.getByRole('button', { name: 'Ingresar' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Correo o contraseña incorrectos.')
+    expect(document.body.textContent).not.toMatch(/relleno|distractor|borra|últimos caracteres/i)
   })
 })
 
