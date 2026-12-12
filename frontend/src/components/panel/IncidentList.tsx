@@ -46,6 +46,11 @@ export default function IncidentList({ items, selectedId, flashing, loading, has
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_CHIP[i.status]}`}>{STATUS_LABEL[i.status]}</span>
                   <TrendBadge trend={i.trend} />
+                  {i.vital_corridor_alert && (
+                    <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-800">
+                      Corredor vital
+                    </span>
+                  )}
                   <span className="text-xs tabular-nums text-slate-500">prioridad {i.priority_index.toFixed(1)}</span>
                 </div>
               </div>

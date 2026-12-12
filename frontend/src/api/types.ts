@@ -78,6 +78,7 @@ export interface IncidentSummary {
   confirmations_count: number
   nearest_poi_name: string | null
   nearest_poi_distance_m: number | null
+  vital_corridor_alert?: boolean
   lat: number
   lng: number
   last_ai_eval_at: string | null
@@ -129,6 +130,20 @@ export interface NearbyPoi {
   distance_m: number
 }
 
+export interface CorridorPoi extends NearbyPoi {
+  lat: number
+  lng: number
+}
+
+export interface VitalCorridorImpact {
+  interrupted: boolean
+  radius_m: number
+  bonus_points: number
+  affected_count: number
+  by_category: Record<string, number>
+  affected_services: CorridorPoi[]
+}
+
 export interface IncidentDetail extends IncidentSummary {
   ubigeo_name: string | null
   ai_summary: string | null
@@ -137,6 +152,7 @@ export interface IncidentDetail extends IncidentSummary {
   evidences: EvidenceOut[]
   events: EventOut[]
   nearby_pois: NearbyPoi[]
+  vital_corridor?: VitalCorridorImpact | null
 }
 
 export interface IncidentFeature {

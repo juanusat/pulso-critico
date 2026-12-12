@@ -6,8 +6,10 @@ from app.db.models import Trend
 from app.services.priority import (
     compute_priority_index,
     is_valid_urgency,
+    is_vital_corridor_candidate,
     normalize_urgency,
     poi_bonus,
+    vital_corridor_bonus,
 )
 
 VALID = [Decimal(f"{v / 5:.1f}") for v in range(5, 26)]  # 1.0, 1.2, ..., 5.0
@@ -55,4 +57,20 @@ def test_indice_de_prioridad():
     assert compute_priority_index(Decimal("1.0"), 50, Trend.INICIAL) == Decimal("43.00")
     # mejorando resta, nunca negativo
     assert compute_priority_index(None, 0, Trend.MEJORANDO) == Decimal("0.00")
+    # corredor vital interrumpido suma bono determinístico
+    assert compute_priority_index(Decimal("4.2"), 3, Trend.EMPEORANDO, 25, 80, corridor_bonus=Decimal("16.0")) == Decimal("139.10")
+
+
+def test_corredor_vital_candidato_y_bono():
+    assert is_vital_corridor_candidate("puente", Decimal("4.0"))
+    assert is_vital_corridor_candidate("via", Decimal("4.8"))
+    assert not is_vital_corridor_candidate("puente", Decimal("3.8"))
+    assert not is_vital_corridor_candidate("colegio", Decimal("5.0"))
+    assert not is_vital_corridor_candidate("via", None)
+
+    assert vital_corridor_bonus("puente", Decimal("4.4"), 0) == Decimal("0")
+    assert vital_corridor_bonus("puente", Decimal("3.8"), 4) == Decimal("0")
+    assert vital_corridor_bonus("puente", Decimal("4.0"), 1) == Decimal("13.0")
+    assert vital_corridor_bonus("via", Decimal("4.6"), 3) == Decimal("19.0")
+    assert vital_corridor_bonus("puente", Decimal("5.0"), 9) == Decimal("25.0")
 

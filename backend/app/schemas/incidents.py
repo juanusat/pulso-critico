@@ -23,6 +23,7 @@ class IncidentSummary(BaseModel):
     confirmations_count: int
     nearest_poi_name: str | None
     nearest_poi_distance_m: int | None
+    vital_corridor_alert: bool = False
     lat: float
     lng: float
     last_ai_eval_at: datetime | None
@@ -74,6 +75,20 @@ class NearbyPoiOut(BaseModel):
     distance_m: int
 
 
+class CorridorPoiOut(NearbyPoiOut):
+    lat: float
+    lng: float
+
+
+class VitalCorridorOut(BaseModel):
+    interrupted: bool
+    radius_m: int
+    bonus_points: float
+    affected_count: int
+    by_category: dict[str, int]
+    affected_services: list[CorridorPoiOut]
+
+
 class IncidentDetail(IncidentSummary):
     ubigeo_name: str | None
     ai_summary: str | None
@@ -82,6 +97,7 @@ class IncidentDetail(IncidentSummary):
     evidences: list[EvidenceOut]
     events: list[EventOut]
     nearby_pois: list[NearbyPoiOut]
+    vital_corridor: VitalCorridorOut | None = None
 
 
 class StatusChange(BaseModel):
