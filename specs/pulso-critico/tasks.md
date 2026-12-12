@@ -219,7 +219,7 @@
 
 ## Fase 8: Despliegue en Producción VPS + Cloudflare y Validación E2E (Horas 42–46)
 
-- [ ] **8.1 Validar compilación y despliegue en producción sobre puerto `4130`**
+- [x] **8.1 Validar compilación y despliegue en producción sobre puerto `4130`**
   - Detener Vite dev y levantar `docker compose --profile prod up -d --build`.
   - Verificar `ss -tulpn` en el VPS: únicamente `0.0.0.0:4130` expuesto públicamente; `4131–4135` ligados solo a `127.0.0.1`.
   - Ejecutar `docker compose exec fastapi python -m app.scripts.seed --mode=test` para dejar entorno listo para verificación.
@@ -229,6 +229,10 @@
   - Apuntar subdominio en Cloudflare hacia el VPS (puerto `4130` vía Cloudflare Tunnel o Origin Rule/Proxy), activar SSL estricto, regla WAF/Rate Limit en `/api/public/reports` y reglas de caché en `/media/*`.
   - Validar flujo completo en celular real: instalar PWA, reportar sin internet (modo avión), reconectar y ver sincronización automática, verificar evaluación IA, probar duplicado (0 tokens), probar cambio de `public_map_enabled` y radio máximo desde Admin, y cerrar un incidente con foto oficial de reparación.
   - _Requisitos: REQ-01 a REQ-10_
+  - **Estado (despliegue en `https://pulsocritico.quartzary.com`, VPS `square`):**
+    - Hecho: túnel de Cloudflare hacia `127.0.0.1:4130`; HTTPS con TLS 1.3 y HTTP/2; `/media/*` en solo lectura (PUT, POST y DELETE devuelven 403) con caché de Cloudflare en HIT; límite de reportes por IP comprobado de punta a punta (429 tras ~15 solicitudes seguidas).
+    - Hecho (navegador automatizado sobre el sitio público): PWA sin errores de instalabilidad (salvo `in-incognito`), reporte sin conexión con sincronización automática al reconectar conservando la fecha de captura, evaluación de IA con Gemini, duplicado (0 tokens), cambio de `public_map_enabled` y del radio máximo desde Admin, y cierre de un incidente con foto oficial.
+    - Pendiente (manual, requiere el panel de Cloudflare o un teléfono): regla de caché que excluya `/sw.js` (hoy Cloudflare lo sirve con `max-age=14400`); regla de WAF o rate limit propia de Cloudflare en `/api/public/reports`; instalar la PWA y repetir el flujo en un celular real con modo avión.
 
 ---
 
