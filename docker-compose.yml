@@ -1,0 +1,124 @@
+name: pulso-critico
+
+x-backend-build: &backend-build
+  context: ./backend
+  dockerfile: Dockerfile
+
+networks:
+  pulso_net:
+    driver: bridge
+
+volumes:
+  pg_data:
+  redis_data:
+
+services:
+  nginx:
+    profiles: ["prod"]
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile
+    image: pulso-critico-nginx:local
+    ports:
+      - "0.0.0.0:4130:80"
+    depends_on:
+      fastapi:
+        condition: service_healthy
+    networks: [pulso_net]
+    mem_limit: 128m
+    restart: unless-stopped
+
+  migrate:
+    build: *backend-build
+    image: pulso-critico-backend:local
+    env_file: .env
+    command: alembic upgrade head
+    depends_on:
+      postgis: { condition: service_healthy }
+    networks: [pulso_net]
+
+  seed:
+    build: *backend-build
+    image: pulso-critico-backend:local
+    env_file: .env
+    command: python -m app.scripts.seed --mode=deploy
+    volumes:
+      - ./data:/srv/data:ro
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    networks: [pulso_net]
+
+  fastapi:
+    build: *backend-build
+    image: pulso-critico-backend:local
+    env_file: .env
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
+    volumes:
+      - ./data:/srv/data:ro
+      - ./fotos_kiro:/srv/fotos_kiro:ro
+    ports:
+      - "127.0.0.1:4131:8000"
+    depends_on:
+      postgis: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      seed: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health/live', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    networks: [pulso_net]
+    mem_limit: 768m
+    restart: unless-stopped
+
+  worker:
+    build: *backend-build
+    image: pulso-critico-backend:local
+    env_file: .env
+    command: arq app.workers.arq_worker.WorkerSettings
+    depends_on:
+      postgis: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      seed: { condition: service_completed_successfully }
+    networks: [pulso_net]
+    mem_limit: 512m
+    restart: unless-stopped
+
+  postgis:
+    image: postgis/postgis:16-3.4-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:4132:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      # -h 127.0.0.1 fuerza TCP: durante el initdb de un volumen nuevo el servidor temporal solo escucha
+      # por socket Unix y pg_isready sin -h respondería "sano" antes de tiempo (migrate fallaba por eso).
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    networks: [pulso_net]
+    mem_limit: 1024m
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes --maxmemory 200mb --maxmemory-policy noeviction
+    ports:
+      - "127.0.0.1:4133:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [pulso_net]
+    mem_limit: 256m
+    restart: unless-stopped
